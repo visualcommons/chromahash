@@ -215,7 +215,7 @@ describe("fromBytes", () => {
 });
 
 describe("isVersionSupported", () => {
-  it("reports a v2 hash as supported", () => {
+  it("reports its own hashes as supported", () => {
     const rgba = new Uint8Array(4 * 4 * 4).fill(128);
     const ch = ChromaHash.encode(4, 4, rgba, "sRGB");
     assert.ok(ch.isVersionSupported());
@@ -224,14 +224,10 @@ describe("isVersionSupported", () => {
   it("reports a future wire generation as unsupported", () => {
     const rgba = new Uint8Array(4 * 4 * 4).fill(128);
     const bytes = new Uint8Array(ChromaHash.encode(4, 4, rgba, "sRGB").hash);
-    // Byte 0 bits 0..3 are the version field; 2 is a generation this build
-    // does not implement. fromBytes must refuse it outright rather than
+    // Byte 0 bits 0..3 are the version field; 2 is one this build does not
+    // implement. fromBytes must refuse it outright rather than
     // decode garbage, which is the whole point of the descriptor byte.
     bytes[0] = ((bytes[0] ?? 0) & ~0b111) | 2;
-    assert.throws(() => ChromaHash.fromBytes(bytes), /wire-format generation/);
-    // And 0, generation v1 (chromahash 0.7.x), which this build no longer
-    // decodes.
-    bytes[0] = (bytes[0] ?? 0) & ~0b111;
     assert.throws(() => ChromaHash.fromBytes(bytes), /wire-format generation/);
   });
 
@@ -266,7 +262,7 @@ describe("isVersionSupported", () => {
 // ---------------------------------------------------------------------------
 
 describe("malformed headers", () => {
-  // The reserved bit is how v1 reserves room for a future extension: a decoder
+  // The reserved bit reserves room for a future extension: a decoder
   // that ignored it would accept a hash written by a later format and render
   // garbage.
   const cases: [string, (b0: number) => number][] = [
@@ -288,7 +284,7 @@ describe("malformed headers", () => {
   // range wide enough to pass at every one of them.
   it("decodes each tier at its own raster", () => {
     const rgba = new Uint8Array(4 * 4 * 4).fill(255);
-    const edges = [32, 32, 64, 128, 256];
+    const edges = [32, 32, 64];
     for (let tier = COMPACT_TIER; tier <= MAX_TIER; tier++) {
       const {
         w,

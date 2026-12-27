@@ -243,7 +243,7 @@ func TestIntegrationDecodeCapped(t *testing.T) {
 
 // tierByteLengths is the opaque-image hash length for each tier code, indexed
 // by the code — the table spec §3.3 tabulates.
-var tierByteLengths = [MaxTier + 1]int{21, 32, 108, 411, 1623}
+var tierByteLengths = [MaxTier + 1]int{21, 32, 108}
 
 // The byte length is a function of the tier alone, so assert all five rather
 // than only the default.
@@ -293,7 +293,7 @@ func TestFromBytesRejectsWrongLength(t *testing.T) {
 		{"empty", []byte{}},
 		{"reserved tier code", append([]byte{valid[0]&^0x38 | (MaxTier+1)<<3}, valid[1:]...)},
 		{"reserved bit set", append([]byte{valid[0] | 0x80}, valid[1:]...)},
-		{"generation v1 (version 0)", append([]byte{valid[0] &^ 0x07}, valid[1:]...)},
+		{"unsupported version", append([]byte{valid[0] | 0x01}, valid[1:]...)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := FromBytes(tc.bytes); !errors.Is(err, ErrInvalidHash) {
@@ -358,7 +358,7 @@ func TestFromBytesCopiesTheInput(t *testing.T) {
 // the values.
 func TestDecodedDimensionsFollowTheTierRaster(t *testing.T) {
 	rgba := solidImage(4, 4, 128, 64, 32, 255)
-	for tier, edge := range map[uint8]int{0: 32, 1: 32, 2: 64, 3: 128, 4: 256} {
+	for tier, edge := range map[uint8]int{0: 32, 1: 32, 2: 64} {
 		w, h, pixels := EncodeWithQuality(4, 4, rgba, GamutSRGB, tier).Decode()
 		if w != edge || h != edge {
 			t.Errorf("tier %d: decoded %dx%d, want %dx%d", tier, w, h, edge, edge)

@@ -42,7 +42,7 @@ Two deliberate FFI-boundary differences from the doc's original sketch:
 
 - **`fromBytes` is fallible** — it throws `ChromaHashException.InvalidLength` if the input's
   length is not the one its own header declares (a panic across FFI is unsafe). That is 32 bytes
-  at the default tier, 21 at the compact one and 108/411/1623 above it, less if the alpha flag is
+  at the default tier, 21 at the compact one and 108 at the top one, less if the alpha flag is
   set; §3.5 gives the formula. Catch it, or validate length first.
 - **Record ints are signed** (`DecodeResult.width/height: Int`, `RgbaColor.r/g/b/a: Int`) for
   drop-in parity with the pure-Kotlin API and with `Bitmap`/ARGB call sites. Size *parameters*

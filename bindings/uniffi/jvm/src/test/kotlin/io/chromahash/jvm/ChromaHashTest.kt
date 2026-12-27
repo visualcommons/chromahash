@@ -198,7 +198,7 @@ class ChromaHashTest {
     @Test
     fun `each tier encodes to its documented length`() {
         val rgba = solid4x4()
-        val expected = mapOf(0 to 21, 1 to 32, 2 to 108, 3 to 411, 4 to 1623)
+        val expected = mapOf(0 to 21, 1 to 32, 2 to 108)
         for ((tier, bytes) in expected) {
             ChromaHash.encodeWithQuality(4u, 4u, rgba, Gamut.SRGB, tier.toUByte()).use { hash ->
                 assertEquals(bytes, hash.asBytes().size, "tier $tier byte length")
@@ -214,7 +214,7 @@ class ChromaHashTest {
     @Test
     fun `decoded dimensions follow the tier raster`() {
         val rgba = solid4x4()
-        val expected = mapOf(0 to 32, 1 to 32, 2 to 64, 3 to 128, 4 to 256)
+        val expected = mapOf(0 to 32, 1 to 32, 2 to 64)
         for ((tier, edge) in expected) {
             ChromaHash.encodeWithQuality(4u, 4u, rgba, Gamut.SRGB, tier.toUByte()).use { hash ->
                 val result = hash.decode()
@@ -288,7 +288,7 @@ class ChromaHashTest {
         val items = (0..MAX_TIER).map { ImageInput(4u, 4u, rgba, Gamut.SRGB, it.toUByte()) }
         BatchEncoder().use { encoder ->
             val lengths = encoder.encodeBatch(items).map { it.use { h -> h.asBytes().size } }
-            assertContentEquals(listOf(21, 32, 108, 411, 1623), lengths)
+            assertContentEquals(listOf(21, 32, 108), lengths)
         }
     }
 
@@ -334,7 +334,7 @@ class ChromaHashTest {
         // that asserts nothing. What is checkable is the contract the format
         // guarantees about the codes, and the byte lengths they select.
         assertEquals(0, compactTier().toInt())
-        assertEquals(1, formatVersion().toInt())
+        assertEquals(0, formatVersion().toInt())
         assertTrue(compactTier() < defaultTier() && defaultTier() < maxTier())
 
         val rgba = solid4x4()

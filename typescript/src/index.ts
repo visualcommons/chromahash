@@ -21,12 +21,12 @@
  * pure-TypeScript decode path from `@visualcommons/chromahash/decode`.
  */
 
-import { assertHash, isVersionSupported, readTier } from "./header.ts";
 import initWasm, {
   ChromaHash as WasmHash,
   Gamut as WasmGamut,
   type InitInput,
 } from "../wasm/chromahash_wasm.js";
+import { assertHash, isVersionSupported, readTier } from "./header.ts";
 
 /** Source color space. */
 export type Gamut =

@@ -3,7 +3,6 @@
 //! The fail-fast contract (spec §2.6): every byte string is either rejected
 //! with the error the spec's checks name, in the spec's order, or accepted —
 //! and an accepted hash decodes, at its tier's natural size, without a panic.
-//! (At codes 3 and 4 the size is probed; see `chromahash_fuzz::check_decode`.)
 #![no_main]
 
 use chromahash::ChromaHash;

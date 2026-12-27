@@ -130,7 +130,7 @@ impl ChromaHash {
         Self::encode_with_quality(w, h, rgba, gamut, chromahash::DEFAULT_TIER)
     }
 
-    /// Encode at an explicit quality tier (0..=4, ordered by quality). Tier 1 is
+    /// Encode at an explicit quality tier (0..=2, ordered by quality). Tier 1 is
     /// the 32-byte default and tier 0 the 21-byte compact tier; each higher code
     /// carries more detail in a larger hash. Throws on invalid dimensions, an
     /// rgba length that disagrees with them, or a reserved tier code.
@@ -148,7 +148,7 @@ impl ChromaHash {
         })
     }
 
-    /// Reconstruct from raw hash bytes. Throws if `bytes` is not a valid v2
+    /// Reconstruct from raw hash bytes. Throws if `bytes` is not a valid
     /// ChromaHash.
     #[wasm_bindgen(js_name = fromBytes)]
     pub fn from_bytes(bytes: &[u8]) -> Result<ChromaHash, JsError> {

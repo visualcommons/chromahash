@@ -5,11 +5,11 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   BatchEncoder,
-  ChromaHash,
   COMPACT_TIER,
+  ChromaHash,
   DEFAULT_TIER,
-  init,
   MAX_TIER,
+  init,
 } from "./index.ts";
 import type { Gamut, ImageInput } from "./index.ts";
 
@@ -85,7 +85,7 @@ function mixedItems(): ImageInput[] {
       h: 16,
       rgba: horizontalGradient(16, 16),
       gamut: "BT.2020",
-      quality: 3,
+      quality: 2,
     },
     {
       w: 1,
@@ -171,7 +171,7 @@ describe("BatchEncoder", () => {
     const batch = new BatchEncoder().encodeBatch(items);
     assert.deepEqual(
       batch.map((h) => h.hash.length),
-      [21, 32, 108, 411, 1623],
+      [21, 32, 108],
     );
   });
 

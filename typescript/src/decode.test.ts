@@ -15,6 +15,7 @@ import {
   COMPACT_TIER,
   DEFAULT_TIER,
   FORMAT_VERSION,
+  MAX_TIER,
   bodyLenBytes,
 } from "./header.ts";
 import { ChromaHash, init } from "./index.ts";
@@ -118,9 +119,6 @@ interface EncodeVector {
 describe("pure-TS averageColor (spec vectors)", () => {
   const vectors = loadVectors<EncodeVector[]>("integration-encode.json");
 
-  // Every vector, not a prefix. This was `.slice(0, 64)` with no explanation,
-  // which silently stopped covering the tail the moment the corpus grew past 64
-  // — it is at 58 and rising.
   for (const vec of vectors) {
     it(`average color ${vec.name}`, () => {
       const avg = averageColor(new Uint8Array(vec.expected.hash));
@@ -168,7 +166,7 @@ describe("pure-TS decode matches WASM exactly (sync guard)", () => {
   });
 
   it("agrees on a deterministic fuzz corpus of random hashes", () => {
-    // Seeded LCG so a failure is reproducible. v1 hashes are self-describing,
+    // Seeded LCG so a failure is reproducible. Hashes are self-describing,
     // so a random body is only decodable once byte 0 is a well-formed
     // descriptor and the buffer is exactly the length it implies — which is
     // what makes fuzzing the *body* meaningful rather than fuzzing validation.
@@ -177,25 +175,10 @@ describe("pure-TS decode matches WASM exactly (sync guard)", () => {
       state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
       return state;
     };
-    // Every shipped tier. This covered only [COMPACT_TIER, DEFAULT_TIER, 2], so
-    // the pure-TS decoder — the one genuine second implementation of the
-    // algorithm — had never been cross-checked against WebAssembly above tier 2.
-    //
-    // Case counts fall steeply with tier because cost rises ~16x per level: a
-    // tier-4 case renders 256x256 through *both* implementations. Measured on
-    // this suite, an even 5-way split over 256 cases cost 53 s, and this plan
-    // costs about a quarter of that — on a suite that runs in the pre-push gate.
-    //
-    // The cheap tiers keep broad randomized coverage. The expensive ones are
-    // here to reach the code path at all: what a high tier can break that a low
-    // one cannot is the bit offsets of a 1623-byte payload and the shifted
-    // render raster, and a handful of cases pins both. Volume adds little.
     const fuzzPlan: ReadonlyArray<readonly [number, number]> = [
       [COMPACT_TIER, 90],
       [DEFAULT_TIER, 90],
-      [2, 48],
-      [3, 8],
-      [4, 4],
+      [MAX_TIER, 90],
     ];
     let n = 0;
     for (const [tier, count] of fuzzPlan) {
@@ -241,10 +224,10 @@ describe("pure-TS decode matches WASM exactly (sync guard)", () => {
 
 describe("pure-TS isVersionSupported", () => {
   it("reads the wire generation from the descriptor byte", () => {
-    // Byte 0 bits 0..3 are the version field. v2 is 1; v1 (0.7.x) was 0.
-    const v2 = new Uint8Array(32);
-    v2[0] = (DEFAULT_TIER << 3) | FORMAT_VERSION;
-    assert.ok(isVersionSupported(v2));
+    // Byte 0 bits 0..3 are the version field.
+    const ours = new Uint8Array(32);
+    ours[0] = (DEFAULT_TIER << 3) | FORMAT_VERSION;
+    assert.ok(isVersionSupported(ours));
 
     for (let generation = 0; generation <= 7; generation++) {
       if (generation === FORMAT_VERSION) continue;
@@ -258,7 +241,7 @@ describe("pure-TS isVersionSupported", () => {
   });
 
   it("rejects rather than mis-decoding an unsupported generation", () => {
-    for (const generation of [0, FORMAT_VERSION + 1]) {
+    for (const generation of [FORMAT_VERSION + 1, 7]) {
       const other = new Uint8Array(32);
       other[0] = (DEFAULT_TIER << 3) | generation;
       assert.throws(() => decode(other), /wire-format generation/);
@@ -266,8 +249,7 @@ describe("pure-TS isVersionSupported", () => {
   });
 
   it("rejects a length that disagrees with the descriptor", () => {
-    // A compact-tier descriptor on a 32-byte buffer: the renumbering's own
-    // hazard, and exactly what the self-describing length check exists for.
+    // A compact-tier descriptor on a 32-byte buffer.
     const mismatched = new Uint8Array(32);
     mismatched[0] = (COMPACT_TIER << 3) | FORMAT_VERSION;
     assert.throws(() => decode(mismatched), /disagrees with its descriptor/);

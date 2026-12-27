@@ -14,7 +14,7 @@ public class BatchEncoderTests
             new ImageInput(4, 4, Helpers.SolidImage(4, 4, 200, 100, 50, 255), Gamut.Srgb, CH.CompactTier),
             new ImageInput(8, 4, Helpers.HorizontalGradient(8, 4), Gamut.DisplayP3, CH.DefaultTier),
             new ImageInput(4, 8, Helpers.SolidImage(4, 8, 30, 200, 120, 128), Gamut.AdobeRgb, 2),
-            new ImageInput(16, 16, Helpers.VerticalGradient(16, 16), Gamut.Bt2020, 3),
+            new ImageInput(16, 16, Helpers.VerticalGradient(16, 16), Gamut.Bt2020, 2),
             new ImageInput(1, 1, Helpers.SolidImage(1, 1, 255, 0, 0, 255), Gamut.ProPhotoRgb, CH.MaxTier),
         };
 
@@ -80,7 +80,7 @@ public class BatchEncoderTests
         using var encoder = new BatchEncoder();
         var batch = encoder.EncodeBatch(items);
 
-        int[] expected = { 21, 32, 108, 411, 1623 };
+        int[] expected = { 21, 32, 108 };
         for (int tier = 0; tier < expected.Length; tier++)
             Assert.Equal(expected[tier], batch[tier].AsBytes().Length);
     }

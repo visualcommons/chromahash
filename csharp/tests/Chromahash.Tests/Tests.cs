@@ -103,9 +103,7 @@ public class ChromaHashTests
     [Theory]
     [InlineData(CH.CompactTier, 21)]
     [InlineData(CH.DefaultTier, 32)]
-    [InlineData((byte)2, 108)]
-    [InlineData((byte)3, 411)]
-    [InlineData(CH.MaxTier, 1623)]
+    [InlineData(CH.MaxTier, 108)]
     public void EachTierEncodesToItsDocumentedLength(byte tier, int expected)
     {
         byte[] rgba = Helpers.SolidImage(4, 4, 128, 128, 128, 255);
@@ -120,9 +118,7 @@ public class ChromaHashTests
     [Theory]
     [InlineData(CH.CompactTier, 32u)]
     [InlineData(CH.DefaultTier, 32u)]
-    [InlineData((byte)2, 64u)]
-    [InlineData((byte)3, 128u)]
-    [InlineData(CH.MaxTier, 256u)]
+    [InlineData(CH.MaxTier, 64u)]
     public void DecodedDimensionsFollowTheTierRaster(byte tier, uint edge)
     {
         byte[] rgba = Helpers.SolidImage(4, 4, 128, 64, 32, 255);

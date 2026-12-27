@@ -21,8 +21,7 @@
 //! `CHROMAHASH_OVERHEAD_BATCH=N` turns `encode` and `bench-encode` into a batch
 //! of `N` copies of the input through a one-worker batch encoder, so one
 //! iteration is one batch; `encode` then writes all `N` hashes. One worker
-//! keeps the count free of the scheduling a wider pool adds. The drivers take
-//! no tune: a non-empty `CHROMAHASH_TUNE` is refused rather than ignored.
+//! keeps the count free of the scheduling a wider pool adds.
 //!
 //! Every operation hands its result to a sink that sees the bytes the caller
 //! ends up holding — the core's borrowed hash, the C caller's copied-out
@@ -119,9 +118,6 @@ fn bench(iters: u32, mut op: impl FnMut() -> u8) {
 
 /// Dispatch the command line to `layer`.
 pub fn main(mut layer: impl Layer) {
-    if std::env::var("CHROMAHASH_TUNE").is_ok_and(|t| !t.is_empty()) {
-        die("the overhead drivers take no CHROMAHASH_TUNE");
-    }
     let args: Vec<String> = std::env::args().collect();
     let tier = tier();
     let batch = batch();

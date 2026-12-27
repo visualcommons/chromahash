@@ -14,7 +14,7 @@ func mixedBatchItems() []ImageInput {
 		{W: 4, H: 4, Rgba: solidImage(4, 4, 200, 100, 50, 255), Gamut: GamutSRGB, Quality: CompactTier},
 		{W: 8, H: 4, Rgba: horizontalGradient(8, 4), Gamut: GamutDisplayP3, Quality: DefaultTier},
 		{W: 4, H: 8, Rgba: solidImage(4, 8, 30, 200, 120, 128), Gamut: GamutAdobeRGB, Quality: 2},
-		{W: 16, H: 16, Rgba: verticalGradient(16, 16), Gamut: GamutBT2020, Quality: 3},
+		{W: 16, H: 16, Rgba: verticalGradient(16, 16), Gamut: GamutBT2020, Quality: 2},
 		{W: 1, H: 1, Rgba: solidImage(1, 1, 255, 0, 0, 255), Gamut: GamutProPhotoRGB, Quality: MaxTier},
 	}
 }

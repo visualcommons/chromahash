@@ -1,4 +1,4 @@
-use crate::constants::{Gamut, M1_INV_SRGB, M2, M2_INV};
+use crate::constants::{Gamut, M2, M2_INV};
 use crate::math_utils::{cbrt_halley, clamp01, matvec3};
 use crate::transfer::{self, srgb_gamma};
 
@@ -16,13 +16,7 @@ pub fn linear_rgb_to_oklab(rgb: [f64; 3], gamut: Gamut) -> [f64; 3] {
 
 /// Convert OKLAB to linear sRGB.
 pub fn oklab_to_linear_srgb(lab: [f64; 3]) -> [f64; 3] {
-    let lms_cbrt = matvec3(&M2_INV, lab);
-    let lms = [
-        lms_cbrt[0] * lms_cbrt[0] * lms_cbrt[0],
-        lms_cbrt[1] * lms_cbrt[1] * lms_cbrt[1],
-        lms_cbrt[2] * lms_cbrt[2] * lms_cbrt[2],
-    ];
-    matvec3(&M1_INV_SRGB, lms)
+    oklab_to_linear_output(lab, Gamut::Srgb)
 }
 
 /// Convert OKLAB to linear RGB in the given **output** gamut (LMS → gamut RGB).
