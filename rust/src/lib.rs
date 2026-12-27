@@ -90,7 +90,6 @@ mod simd;
 mod test_vectors;
 #[cfg(test)]
 mod tests;
-mod timing;
 mod transfer;
 
 pub use batch::{BatchEncoder, ImageInput};
@@ -115,11 +114,6 @@ pub use constants::is_valid_tier;
 use constants::{
     ALPHA_FLAG_BIT, PREFIX_BITS, RESERVED_FLAG_BIT, TIER_BITS, VERSION_BITS, body_len_bytes,
 };
-
-/// Per-stage timing for `mise run benchmark:stages`. Not part of the public API.
-#[cfg(feature = "bench-internals")]
-#[doc(hidden)]
-pub use timing::recorder as stage_timing;
 
 /// ChromaHash: a compact LQIP (Low Quality Image Placeholder).
 ///

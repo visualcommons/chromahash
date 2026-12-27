@@ -1,42 +1,11 @@
 /**
- * Layout fidelity: how far a format's declared shape is from the shape it was
- * handed, and what that costs a page that reserves layout from it.
+ * How far the shape a format declares is from the original's, and how far that
+ * makes a page move when the real picture loads. Every other score stretches
+ * the decode back to the original's shape first, so none of them can see it.
  *
- * ## Why this exists
- *
- * `spec/EXPERIMENTS.md` §7.5 records the gap plainly: "`upscaleRgba` resizes
- * every decode to the reference dimensions with `fit: "fill"`, so **the
- * evaluation cannot see aspect error at all** — it stretches the wrong-shaped
- * decode back into the right frame." Every quality metric in this harness is
- * computed after that stretch, so the format's "precise layout" claim (§8.1)
- * was the one claim the harness that measures everything else could not see.
- * §7.14's U19 names it as the most valuable unmeasured item.
- *
- * ## What it compares against
- *
- * The **original image**, because that is the shape that eventually loads and
- * therefore the shape the layout shift is measured against. A page reserves
- * space from the placeholder and then has to live with the real photograph.
- *
- * That choice does fold in a small contribution this harness makes itself.
- * Every adapter encodes from `ImageInput.smallRgba` at `smallWidth ×
- * smallHeight` (≤100px long edge), and that downscale rounds to integers:
- * `natural-autumn` is 5000×3333 but reaches the encoder as 100×67, already
- * 0.51% off. No format is responsible for that, and a production pipeline
- * hands its encoder the original's dimensions, so the stage is an artifact of
- * how this harness is wired.
- *
- * Rather than quietly score against the encoder input — which would measure the
- * formats fairly but stop being the layout-shift number anyone actually cares
- * about — {@link encoderInputFloor} reports that contribution as its own row, so
- * a reader can see how much of every figure below is the harness rather than
- * the format.
- *
- * ## What it does not distinguish
- *
- * For ChromaHash this measures the **render grid**, which is coarser than the
- * transmitted aspect field, and the difference is not small. See
- * `describeChromaHashRasterCaveat` below, which is rendered into the report.
+ * It is measured against the original, although the formats see a copy at most
+ * 100 px long, whose own rounding already moves the shape a little.
+ * {@link encoderInputFloor} reports that part.
  */
 
 import type { AspectFidelity, IntrinsicSize } from "./types.ts";
@@ -92,19 +61,6 @@ export function encoderInputFloor(
     originalWidth,
     originalHeight,
   );
-}
-
-/**
- * Aggregate `log2Error` and convert once at the end.
- *
- * Averaging percentages would double-count the ratio form's asymmetry that
- * `log2Error` exists to remove — the mean of two errors that are equal and
- * opposite in octaves is not zero in percent.
- */
-export function meanErrorPct(log2Errors: number[]): number | null {
-  if (log2Errors.length === 0) return null;
-  const mean = log2Errors.reduce((a, b) => a + b, 0) / log2Errors.length;
-  return (2 ** mean - 1) * 100;
 }
 
 /** Convert one aggregated octave figure to the report's percent convention. */

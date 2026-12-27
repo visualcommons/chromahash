@@ -15,6 +15,5 @@ profile = "mutants"
 minimum_test_timeout = 120
 
 # Code this build does not compile, so no test here can catch a change to it:
-# the NEON and wasm backends (CI runs their tests on those targets), and the
-# stage timing behind `bench-internals`.
-exclude_globs = ["src/simd/neon.rs", "src/simd/wasm.rs", "src/timing.rs"]
+# the NEON and wasm backends. CI runs their tests on those targets.
+exclude_globs = ["src/simd/neon.rs", "src/simd/wasm.rs"]

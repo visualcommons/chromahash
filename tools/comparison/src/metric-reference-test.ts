@@ -1,38 +1,17 @@
 /**
- * Pins `iqa-cli` against reference data. Run with `mise run selftest:iqa`.
+ * Check that the installed `iqa-cli` still measures what it measured when it
+ * was pinned. Run with `mise run selftest:iqa`.
  *
- * Every committed result, every table in `spec/EXPERIMENTS.md` and the R-D
- * gate score through `iqa-cli`, and the only thing that held it still was a
- * version number in two install commands. A version pin says which binary ran;
- * it says nothing about whether that binary computes what the document calls
- * ΔE00, SSIMULACRA2, Butteraugli and DSSIM, or whether a rebuild on another
- * host still computes the same numbers. This does, in three parts:
+ * 1. Its CIEDE2000 must agree with an implementation written here from Sharma,
+ *    Wu and Dalal (2005), which must itself reproduce their 34 published pairs.
+ *    `iqa-cli` reads only 8-bit images, so the pairs reach it as the nearest
+ *    sRGB colours, beside a picture of random ones.
+ * 2. SSIMULACRA2, Butteraugli and DSSIM have no published values to check. They
+ *    must reproduce the scores recorded for one committed pair of pictures,
+ *    which catches a change but does not prove them right.
+ * 3. Its version must be the pinned one.
  *
- * 1. **CIEDE2000 against Sharma, Wu & Dalal (2005).** An implementation of the
- *    formula written here from the paper is first held to all 34 published
- *    pairs (`metric-reference/sharma-ciede2000.json`) at their printed
- *    precision. `iqa-cli` only reads 8-bit sRGB images, so it cannot be handed
- *    those Lab pairs directly: each pair is carried to the nearest 8-bit sRGB
- *    colours, written as a one-pixel image pair, and `iqa-cli`'s ΔE00 is
- *    required to equal this file's on exactly those pixels. A 64x64 pair of
- *    deterministic pseudo-random colours then does the same across the gamut.
- *    The sRGB → CIELAB conversion both sides share is itself held to the
- *    published Lab of the sRGB primaries.
- * 2. **A committed golden pair** (`metric-reference/*.png`) whose
- *    SSIMULACRA2, Butteraugli, DSSIM and ΔE00 were recorded from the pinned
- *    `iqa-cli`. These three have no closed-form reference a test can compute:
- *    SSIMULACRA2 and Butteraugli are libjxl's own kernels, vendored by iqa-rs,
- *    and DSSIM is iqa-rs's `(1 − SSIM) / 2`. So this part is a **regression
- *    pin, not a proof of correctness**: it detects a version bump, a rebuild
- *    that computes differently, or a host whose SIMD path diverges -- the ways
- *    committed results stop being reproducible -- and it is honest about being
- *    no more than that.
- * 3. **The version itself**, against the same `PINNED_IQA_CLI` the results are
- *    audited against.
- *
- * `--update` rewrites the golden pair's PNGs and expected scores from the
- * installed `iqa-cli`. Like `rd:gate --update`, it is for an intended change:
- * say in the commit which change moved the numbers.
+ * `--update` records the pair's scores again, after an intended change.
  */
 
 import { execFileSync } from "node:child_process";
@@ -50,9 +29,7 @@ import sharp from "sharp";
 import { PINNED_IQA_CLI } from "./metrics/iqa.ts";
 
 const IQA_CLI = process.env.IQA_CLI ?? "iqa-cli";
-// Deliberately outside `fixtures/`: every corpus glob in this package
-// (`fixtures/**/*.{png,jpg}` in main.ts, train-tables.ts, rd-budget.ts and
-// others) would otherwise score the golden pair as two extra images.
+// Not under `fixtures/`, whose pictures the report scores.
 const FIXTURES = path.resolve(import.meta.dirname, "../metric-reference");
 const GOLDEN_REF = path.join(FIXTURES, "golden-reference.png");
 const GOLDEN_DIST = path.join(FIXTURES, "golden-distorted.png");

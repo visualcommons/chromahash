@@ -1,69 +1,57 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
+import { glob } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { glob } from "node:fs/promises";
-import { ChromaHashAdapter, supportsRender } from "./adapters/chromahash.ts";
-import { ThumbHashAdapter } from "./adapters/thumbhash.ts";
 import { BlurHashAdapter } from "./adapters/blurhash.ts";
+import { ChromaHashAdapter } from "./adapters/chromahash.ts";
+import { CodecThumbAdapter } from "./adapters/codec-thumb.ts";
 import { LqipModernAdapter } from "./adapters/lqip-modern.ts";
+import { ThumbHashAdapter } from "./adapters/thumbhash.ts";
 import { UnpicAdapter } from "./adapters/unpic.ts";
-import {
-  prepareVersionBinaries,
-  type VersionBinary,
-} from "./version-builds.ts";
-import {
-  loadImage,
-  REFERENCE_CAP,
-  rgbaToDataUri,
-  fileBufferToDisplayDataUri,
-  writeImageFile,
-} from "./image-loader.ts";
+import { REFLOW_CONTAINER_PX, aspectFidelity } from "./aspect.ts";
+import { ensurePins, isReal } from "./corpus.ts";
+import { ensureGamutReferenceBuilt, gamutToSrgbReference } from "./gamut.ts";
+import { generateFixtures } from "./generate-fixtures.ts";
 import { buildHarnesses, runAllHarnesses } from "./harness-runner.ts";
 import {
-  ensureIqaAvailable,
-  IqaError,
-  setAllowMissingIqa,
-  setMetricJobs,
-} from "./metrics/iqa.ts";
+  REFERENCE_CAP,
+  fileBufferToDisplayDataUri,
+  loadImage,
+  rgbaToDataUri,
+  writeImageFile,
+} from "./image-loader.ts";
 import {
   ALPHA_BACKDROP,
   BLUR_SIGMA_RULE,
   setScoringConfig,
 } from "./metrics.ts";
-import type { UpscalePolicy } from "./upscale.ts";
 import {
-  generateReport,
-  categorizeImage,
-  computeFormatStats,
-  FORMAT_NAMES,
-  LANGUAGES,
-  PHOTO_CATEGORIES,
-} from "./report.ts";
-import type { ReportMeta } from "./report.ts";
-import { generateFixtures } from "./generate-fixtures.ts";
-import { ensureNaturalImages } from "./natural-images.ts";
-import { ensureHoldoutImages } from "./holdout-images.ts";
-import { CodecThumbAdapter } from "./adapters/codec-thumb.ts";
+  IqaError,
+  ensureIqaAvailable,
+  setAllowMissingIqa,
+  setMetricJobs,
+} from "./metrics/iqa.ts";
+import { defaultJobs, mapConcurrent } from "./pool.ts";
 import {
   ALL_TIERS,
-  buildRdLineup,
-  chromaHashLabel,
   CODEC_FLOOR_BYTES,
   DEFAULT_TIER,
   type RdVariant,
   TIER_BYTES,
+  buildRdLineup,
+  chromaHashLabel,
 } from "./rd/lineup.ts";
 import { computeRdCurves, generateRdSection } from "./rd/report.ts";
-import { partitionSealed, splitFor, tierFor } from "./corpus.ts";
-import { defaultJobs, mapConcurrent } from "./pool.ts";
-import { aspectFidelity, REFLOW_CONTAINER_PX } from "./aspect.ts";
 import {
-  computePairedComparisons,
-  formatPairedTable,
-  pickVersionBaseline,
-} from "./paired.ts";
-import { ensureGamutReferenceBuilt, gamutToSrgbReference } from "./gamut.ts";
+  FORMAT_NAMES,
+  LANGUAGES,
+  PHOTO_CATEGORIES,
+  categorizeImage,
+  computeFormatStats,
+  generateReport,
+} from "./report.ts";
+import type { ReportMeta } from "./report.ts";
 import type {
   ComparisonImageJson,
   ComparisonJson,
@@ -74,21 +62,20 @@ import type {
   ImageCategory,
   ImplementationJson,
 } from "./types.ts";
+import type { UpscalePolicy } from "./upscale.ts";
 
 const { values } = parseArgs({
   options: {
-    images: { type: "string", default: "fixtures/**/*.{png,jpg}" },
-    // No parseArgs default: the code-level default below picks the report name so
-    // version mode can fall back to versions-report.html instead of clobbering it.
+    // Named folders only: a draw's sealed pictures must never be scored here.
+    images: {
+      type: "string",
+      default: "fixtures/{natural,holdout,graphic,alpha,synthetic}/*.{png,jpg}",
+    },
     output: { type: "string" },
     json: { type: "string" },
     "skip-harnesses": { type: "boolean", default: false },
     "generate-fixtures": { type: "boolean", default: true },
     "skip-natural": { type: "boolean", default: false },
-    // Skip downloading the Kodak suite (mirrors --skip-natural; the images live
-    // in fixtures/holdout/ and are cached the same way). The flag and directory
-    // keep their names, but Kodak is the tune2 split since #76.
-    "skip-holdout": { type: "boolean", default: false },
     // Preview-only escape hatch: metrics degrade to N/A instead of failing the
     // run when iqa-cli is unavailable. Never use for published comparisons.
     "allow-missing-iqa": { type: "boolean", default: false },
@@ -109,41 +96,24 @@ const { values } = parseArgs({
     // a preview-only run can drop them.
     "no-artifacts": { type: "boolean", default: false },
     formats: { type: "string" },
-    versions: { type: "string" },
     commit: { type: "string" },
-    // Rate–distortion mode: sweep every format's quality knob on the
+    // Quality against size: try every format's quality knob on the
     // photographic corpus and chart quality vs bytes (see rd/lineup.ts).
     rd: { type: "boolean", default: false },
     "skip-codecs": { type: "boolean", default: false },
     // Concurrent images, and the cap on concurrent iqa-cli processes.
-    // `--jobs 1` is exact serial execution and is the reference the
-    // determinism self-test compares a parallel run against.
     jobs: { type: "string" },
   },
 });
 
-const imagesGlob = values.images ?? "fixtures/**/*.{png,jpg}";
 const rdMode = values.rd ?? false;
-if (rdMode && values.versions) {
-  console.error("--rd and --versions are mutually exclusive.");
-  process.exit(1);
-}
 // Each mode gets its own default report name so runs never clobber each other.
 const outputPath =
-  values.output ??
-  (rdMode
-    ? "output/rd-report.html"
-    : values.versions
-      ? "output/versions-report.html"
-      : "output/report.html");
-// Version-comparison mode compares chromahash builds only, and R-D mode sweeps
-// format variants, so the cross-language harness verification is irrelevant in
-// both and is always skipped.
-const skipHarnesses =
-  (values["skip-harnesses"] ?? false) || Boolean(values.versions) || rdMode;
+  values.output ?? (rdMode ? "output/rd-report.html" : "output/report.html");
+// `--rd` sweeps format variants, so checking the bindings adds nothing to it.
+const skipHarnesses = (values["skip-harnesses"] ?? false) || rdMode;
 const shouldGenerateFixtures = values["generate-fixtures"] ?? true;
 const skipNatural = values["skip-natural"] ?? false;
-const skipHoldout = values["skip-holdout"] ?? false;
 /** Upscale policy: "browser" → gamma-space Mitchell, "linear" → linear-light Lanczos-3. */
 const upscalePolicy: UpscalePolicy =
   (values["upscale-policy"] ?? "browser") === "linear"
@@ -156,13 +126,6 @@ const artifacts = !(values["no-artifacts"] ?? false);
 /** Optional comma-separated format filter (case-insensitive), e.g. --formats ChromaHash,ThumbHash. */
 const formatFilter = values.formats
   ? values.formats.split(",").map((f) => f.trim().toLowerCase())
-  : null;
-/** Optional chromahash version list, e.g. --versions v0.2,v0.3,v0.4,v0.5,current. */
-const versionList = values.versions
-  ? values.versions
-      .split(",")
-      .map((v) => v.trim())
-      .filter(Boolean)
   : null;
 
 /** Derive the JSON output path from the HTML output path by swapping the extension. */
@@ -207,38 +170,6 @@ function resolveRepoUrl(): string | null {
   return server && repo ? `${server}/${repo}` : null;
 }
 
-/**
- * Label for the working-tree ("current") build in the version report: the short
- * commit plus a dirty marker, e.g. `current (a1b2c3d, dirty)`. This is the primary
- * variant — it's what the report exists to evaluate against the released tags.
- */
-function currentVariantLabel(toolRoot: string): string {
-  const git = (args: string[]): string => {
-    try {
-      return execFileSync("git", args, {
-        cwd: toolRoot,
-        encoding: "utf8",
-      }).trim();
-    } catch {
-      return "";
-    }
-  };
-  const short = git(["rev-parse", "--short", "HEAD"]) || "unknown";
-  const dirty = git(["status", "--porcelain"]).length > 0;
-  return `current (${short}${dirty ? ", dirty" : ""})`;
-}
-
-/** Order version builds for display: current (primary) first, then tags descending. */
-function orderVersions(bins: VersionBinary[]): VersionBinary[] {
-  const current = bins.filter((b) => b.version === "current");
-  const tags = bins
-    .filter((b) => b.version !== "current")
-    .sort((a, b) =>
-      b.version.localeCompare(a.version, undefined, { numeric: true }),
-    );
-  return [...current, ...tags];
-}
-
 async function main(): Promise<void> {
   const toolRoot = path.resolve(import.meta.dirname, "..");
 
@@ -280,26 +211,15 @@ async function main(): Promise<void> {
     }
   }
 
-  // Fetch natural images from Picsum (on-demand with local cache). Both
-  // fetchers are content-pinned and throw on a mismatch or a network failure
-  // rather than returning a short list — scoring a partial corpus would move
-  // every mean in the report without saying so.
+  // A photograph that cannot be fetched, or is not the pinned one, stops the
+  // run: scoring part of the corpus would move every mean without saying so.
   if (!skipNatural) {
-    console.log("Ensuring natural images are cached...");
-    const naturalPaths = await ensureNaturalImages();
-    console.log(`${naturalPaths.length} natural image(s) available.`);
-  }
-
-  // Fetch the Kodak suite (on-demand with local cache). It is the tune2 split
-  // since #76 retired the photographic holdout; the flag keeps its old name.
-  if (!skipHoldout) {
-    console.log("Ensuring Kodak (tune2) images are cached...");
-    const kodakPaths = await ensureHoldoutImages();
-    console.log(`${kodakPaths.length} Kodak (tune2) image(s) available.`);
+    await ensurePins("photo");
+    await ensurePins("kodak");
   }
 
   // Find all image files
-  const resolvedGlob = path.resolve(toolRoot, imagesGlob);
+  const resolvedGlob = path.resolve(toolRoot, values.images);
   let imagePaths: string[] = [];
   for await (const entry of glob(resolvedGlob)) {
     if (entry.endsWith(".png") || entry.endsWith(".jpg")) {
@@ -307,17 +227,6 @@ async function main(): Promise<void> {
     }
   }
   imagePaths.sort();
-
-  // The sealed holdout2 is read only by a gated sweep or rd-budget run
-  // (holdout-images.ts). A copy such a run cached is still under fixtures/, so
-  // the report drops it here rather than scoring it for anyone who looks.
-  const { open, sealed } = partitionSealed(imagePaths);
-  if (sealed.length > 0) {
-    console.log(
-      `Skipping ${sealed.length} sealed holdout2 image(s); the report never scores them.`,
-    );
-    imagePaths = open;
-  }
 
   // R-D mode answers "which format wins at equal byte cost" for real
   // photographs — synthetic fixture categories would only add noise, so the
@@ -346,28 +255,8 @@ async function main(): Promise<void> {
     console.log("Harnesses built.");
   }
 
-  // Initialize adapters. In version-comparison mode every "format" column is a
-  // chromahash build (one per version, each round-tripping with its own binary);
-  // otherwise it's the cross-format LQIP line-up.
   let adapters: FormatAdapter[];
   let activeFormatNames: string[];
-  // chromahash quality tier (0..=4, ordered by quality) for the ChromaHash column, from the
-  // environment so `CHROMAHASH_TIER=2 mise run compare` evaluates a higher-fidelity
-  // build under a more generous size budget (the encoded-bytes column shows the
-  // size–quality trade-off). Matches the encode_stdin / benchmark convention.
-  const chromaTier = Number.parseInt(
-    process.env.CHROMAHASH_TIER ?? String(DEFAULT_TIER),
-    10,
-  );
-  if (!Number.isInteger(chromaTier) || !TIER_BYTES.has(chromaTier)) {
-    console.error(
-      `CHROMAHASH_TIER=${process.env.CHROMAHASH_TIER} is not a valid tier code (0..=4).`,
-    );
-    process.exit(1);
-  }
-  if (chromaTier !== DEFAULT_TIER) {
-    console.log(`ChromaHash quality tier: ${chromaTier}`);
-  }
   // R-D variant lineup (null outside --rd mode); kept for curve aggregation.
   let rdVariants: RdVariant[] | null = null;
   if (rdMode) {
@@ -378,73 +267,11 @@ async function main(): Promise<void> {
     console.log(
       `R-D lineup: ${adapters.length} variants across ${families.length} families (${families.join(", ")})`,
     );
-  } else if (versionList) {
-    // Quality tiers are a v1 feature: released tags have no tier API, and the
-    // decode shim they are built with ignores CHROMAHASH_TIER. Honouring the
-    // tier for `current` alone would put (say) a 411-byte column beside a
-    // 32-byte one in a table captioned "version comparison" — the reader would
-    // score a 3x byte increase as a quality win. Refuse instead of misleading.
-    const taggedVersions = versionList.filter((v) => v !== "current");
-    if (chromaTier !== DEFAULT_TIER && taggedVersions.length > 0) {
-      console.error(
-        `CHROMAHASH_TIER=${chromaTier} cannot be applied to released tags (${taggedVersions.join(", ")}): quality tiers are a v1 feature, so those columns would stay at 32 bytes while "current" grew, and the comparison would no longer be equal-budget.\nEither drop CHROMAHASH_TIER to compare at 32 bytes, or pass --versions current to sweep the working tree's tiers on their own.`,
-      );
-      process.exit(1);
-    }
-    console.log("Preparing chromahash version binaries...");
-    const bins = orderVersions(prepareVersionBinaries(versionList));
-    adapters = bins.map(
-      (b) =>
-        new ChromaHashAdapter({
-          name:
-            b.version === "current" ? currentVariantLabel(toolRoot) : b.version,
-          binaryPath: b.binaryPath,
-          // Decode uncapped so every version is framed identically (the oldest
-          // tags lack capped decode); metrics resample to source regardless.
-          capToSource: false,
-          tier: chromaTier,
-        }),
-    );
-    if (adapters.length === 0) {
-      console.error("No version binaries were built; nothing to compare.");
-      process.exit(1);
-    }
-    activeFormatNames = adapters.map((a) => a.name);
-    console.log(`Version comparison: ${activeFormatNames.join(", ")}`);
   } else {
-    // Every shipped tier, smallest first. A single column could only ever
-    // answer "how does ChromaHash compare at one budget"; the format's whole
-    // proposition is the range, and at 32 B against ThumbHash's ~21 the single
-    // column was not even the size-matched comparison.
     adapters = [
       ...ALL_TIERS.map(
-        (tier) => new ChromaHashAdapter({ name: chromaHashLabel(tier), tier }),
+        (tier) => new ChromaHashAdapter(chromaHashLabel(tier), tier),
       ),
-      // The same 32 bytes, rendered at the reference raster instead of decoded
-      // at 32 px and enlarged by the shared upscale. An extra operating point,
-      // not a replacement: the row above it is the one that is comparable to
-      // every other format, because every other format goes through that same
-      // resampler and most of them have no choice.
-      //
-      // It is here rather than behind a flag because the question it answers is
-      // one a reader asks by looking: the previews in this report are decodes at
-      // their native raster, magnified by the browser, and "is that texture the
-      // format or the magnification?" cannot be answered from them alone. This
-      // row is the other half of that comparison. It is deliberately NOT in
-      // rd/lineup.ts, so rd-budget and the R-D gate are untouched.
-      // Only when the binary actually has the subcommand. A build without
-      // `research-render` would otherwise get a row that silently decoded the
-      // ordinary way -- a duplicate of the tier row above it, wearing a name
-      // that claims it is the comparison.
-      ...(supportsRender()
-        ? [
-            new ChromaHashAdapter({
-              name: `${chromaHashLabel(DEFAULT_TIER)} native render`,
-              tier: DEFAULT_TIER,
-              renderAtReference: true,
-            }),
-          ]
-        : []),
       new ThumbHashAdapter(),
       new BlurHashAdapter(),
       new LqipModernAdapter(),
@@ -474,7 +301,7 @@ async function main(): Promise<void> {
     }
     if (formatFilter) {
       // Prefix match so `--formats chromahash` still selects the whole tier
-      // ladder now that the adapters are named "ChromaHash t0".."t4".
+      // ladder, whose names are "ChromaHash t0".."t2".
       adapters = adapters.filter((a) => {
         const name = a.name.toLowerCase();
         return formatFilter.some((f) => name === f || name.startsWith(`${f} `));
@@ -730,8 +557,7 @@ async function main(): Promise<void> {
     jsonImages.push({
       name: entry.name,
       category: entry.category,
-      split: splitFor(entry.name),
-      tier: tierFor(entry.name),
+      real: isReal(entry.name),
       originalWidth: entry.originalWidth,
       originalHeight: entry.originalHeight,
       original: entry.originalDataUri,
@@ -748,54 +574,6 @@ async function main(): Promise<void> {
     PHOTO_CATEGORIES.includes(e.category),
   );
   const allStats = computeFormatStats(entries, activeFormatNames);
-  // Split summaries so sweep tooling can compare generalization without
-  // re-deriving the split (see corpus.ts). `holdout` holds no photograph since
-  // #76 retired the photographic holdout into `tune2`, and no fetchable
-  // cut-out since #93 moved the alpha one's survivors there too.
-  const tuneStats = computeFormatStats(
-    entries,
-    activeFormatNames,
-    (e) => splitFor(e.name) === "tune",
-  );
-  const tune2Stats = computeFormatStats(
-    entries,
-    activeFormatNames,
-    (e) => splitFor(e.name) === "tune2",
-  );
-  const holdoutStats = computeFormatStats(
-    entries,
-    activeFormatNames,
-    (e) => splitFor(e.name) === "holdout",
-  );
-
-  // Paired A/B deltas against the newest released tag. Version mode is the only
-  // controlled experiment the harness runs — same images, same scoring, one
-  // variable — and unpaired CIs cannot resolve the differences it produces
-  // (see paired.ts). Null when the lineup carries no tag to difference against.
-  const pairedBaseline = versionList
-    ? pickVersionBaseline(activeFormatNames)
-    : null;
-  const pairedFor = (filter?: (e: (typeof entries)[number]) => boolean) =>
-    pairedBaseline
-      ? computePairedComparisons(
-          filter ? entries.filter(filter) : entries,
-          pairedBaseline,
-          activeFormatNames,
-        )
-      : [];
-  const paired = pairedBaseline
-    ? {
-        baseline: pairedBaseline,
-        naturalAndRealistic: pairedFor((e) =>
-          PHOTO_CATEGORIES.includes(e.category),
-        ),
-        all: pairedFor(),
-        tune: pairedFor((e) => splitFor(e.name) === "tune"),
-        tune2: pairedFor((e) => splitFor(e.name) === "tune2"),
-        holdout: pairedFor((e) => splitFor(e.name) === "holdout"),
-      }
-    : null;
-
   const harnessesSkipped = entries.every((e) => e.harnessResults.length === 0);
   const crossLanguage = LANGUAGES.map((language) => {
     if (harnessesSkipped) return { language, pass: null as boolean | null };
@@ -821,7 +599,7 @@ async function main(): Promise<void> {
   const rdJson = rdVariants ? computeRdCurves(entries, rdVariants) : null;
 
   const json: ComparisonJson = {
-    schemaVersion: 5,
+    schemaVersion: 6,
     generatedAt: meta.generatedAt,
     scoring: {
       referenceCap: REFERENCE_CAP,
@@ -836,25 +614,16 @@ async function main(): Promise<void> {
     repoUrl: meta.repoUrl,
     formats: activeFormatNames,
     languages: LANGUAGES,
-    summary: {
-      naturalAndRealistic: naturalStats,
-      all: allStats,
-      tune: tuneStats,
-      tune2: tune2Stats,
-      holdout: holdoutStats,
-    },
+    summary: { naturalAndRealistic: naturalStats, all: allStats },
     crossLanguage,
     images: jsonImages,
     ...(rdJson ? { rd: rdJson } : {}),
-    ...(paired ? { paired } : {}),
   };
   await fs.mkdir(path.dirname(absJson), { recursive: true });
   await fs.writeFile(absJson, `${JSON.stringify(json, null, 2)}\n`);
 
   // Render the HTML report (now referencing the standalone images by path).
-  // R-D and version modes both narrow the format columns to their own lineup
-  // and hide the (skipped) cross-language tab; R-D additionally injects the
-  // rate–distortion charts and anchor table at the top.
+  // `--rd` puts its charts at the top and has no cross-language results.
   const html = generateReport(
     entries,
     meta,
@@ -864,18 +633,7 @@ async function main(): Promise<void> {
           showImplementations: false,
           preludeHtml: generateRdSection(rdJson, entries.length),
         }
-      : versionList
-        ? {
-            formatNames: activeFormatNames,
-            showImplementations: false,
-            paired: paired !== null,
-          }
-        : // The standard report used to fall through to FORMAT_NAMES, so the
-          // size-matched WebP/AVIF columns appeared in the galleries and in the
-          // console summary but in none of the HTML tables. They are the most
-          // useful comparison a reader has -- "how does this compare with just
-          // shipping a tiny WebP?" -- and they are already computed.
-          { formatNames: activeFormatNames },
+      : { formatNames: activeFormatNames },
   );
   await fs.writeFile(absOutput, html);
 
@@ -905,22 +663,6 @@ async function main(): Promise<void> {
 
   printSummary("Natural Images Only", naturalStats);
   printSummary("All Images", allStats);
-
-  // Paired A/B is the conclusion of a version run, so it prints last. No
-  // block here is out of sample for photographs: tune2 is the spent holdout,
-  // and the report never scores the sealed holdout2.
-  if (paired) {
-    console.log(formatPairedTable("photographic", paired.naturalAndRealistic));
-    console.log(formatPairedTable("all images", paired.all));
-    if (paired.tune2.length > 0) {
-      console.log(
-        formatPairedTable("tune2 (spent photographic holdout)", paired.tune2),
-      );
-    }
-    if (paired.holdout.length > 0) {
-      console.log(formatPairedTable("graphics HOLDOUT split", paired.holdout));
-    }
-  }
 
   if (!skipHarnesses) {
     console.log("\n=== Cross-Language Verification ===");

@@ -1,47 +1,27 @@
 name: CI (Tools)
 
-# The three helper crates/scripts under tools/ that no other workflow covers:
-# thumbhash-rs (the native ThumbHash baseline the benchmark compares against),
-# gamut-ref-stdin (the metric-reference gamut converter the comparison harness
-# shells out to), and benchmark (the Python driver). tools/comparison has its
-# own workflow.
-#
-# These are not published, but the comparison harness and every benchmark number
-# in the docs depend on them building and behaving; before this they could break
-# and only be discovered by hand, locally.
-#
-# The two Rust tools carry no `#[test]` of their own — they are single-purpose
-# stdin/stdout filters whose behaviour is asserted where they are used, by the
-# comparison harness. `cargo test` here is therefore a compile gate, and the
-# real coverage is `cargo build` plus clippy.
+# tools/gamut-ref-stdin converts wide-gamut pictures to sRGB for the comparison
+# tool, which has its own workflow and tests the conversion where it is used.
 on:
   push:
     branches: [master]
     paths:
-      - "tools/thumbhash-rs/**"
       - "tools/gamut-ref-stdin/**"
-      - "tools/benchmark/**"
       - "tools/ci/**"
       - ".github/workflows/ci-tools.yml"
   pull_request:
     paths:
-      - "tools/thumbhash-rs/**"
       - "tools/gamut-ref-stdin/**"
-      - "tools/benchmark/**"
       - "tools/ci/**"
       - ".github/workflows/ci-tools.yml"
 
 jobs:
-  rust-tools:
-    name: Rust tools · ${{ matrix.crate }}
+  gamut-ref-stdin:
+    name: gamut-ref-stdin
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        crate: [thumbhash-rs, gamut-ref-stdin]
     defaults:
       run:
-        working-directory: tools/${{ matrix.crate }}
+        working-directory: tools/gamut-ref-stdin
     steps:
       - uses: actions/checkout@v4
 
@@ -56,9 +36,9 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            tools/${{ matrix.crate }}/target
+            tools/gamut-ref-stdin/target
           # Cargo.lock is gitignored repo-wide, so key off the manifest.
-          key: ${{ runner.os }}-cargo-${{ matrix.crate }}-${{ hashFiles(format('tools/{0}/Cargo.toml', matrix.crate)) }}
+          key: ${{ runner.os }}-cargo-gamut-ref-stdin-${{ hashFiles('tools/gamut-ref-stdin/Cargo.toml') }}
 
       - name: Format check
         run: cargo fmt --check
@@ -71,32 +51,6 @@ jobs:
 
       - name: Test
         run: cargo test
-
-  benchmark-script:
-    name: Benchmark driver
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
-
-      - name: Format check
-        run: uvx ruff format --check tools/benchmark
-
-      - name: Lint
-        run: uvx ruff check tools/benchmark
-
-      # Syntax only — `compileall` does not execute imports. Running the driver
-      # for real needs every language's native library staged, which is what
-      # `mise run benchmark` does locally; that is out of scope for a lint job.
-      - name: Byte-compile
-        run: python3 -m compileall -q tools/benchmark/benchmark.py
-
-      # record_stages.py writes the committed §1 baseline verify:benchmark gates
-      # against. Standard library and git only, in a throwaway repo.
-      - name: Test the stages recorder
-        run: python3 -m unittest discover -s tools/benchmark -p 'test_*.py'
 
   # Guards the release pipeline: every publishable manifest must agree with the
   # core crate's version. Duplicated from ci-repo.yml's `versions` job only in

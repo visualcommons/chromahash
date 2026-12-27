@@ -3,7 +3,7 @@ name: CI (Mutants)
 # Mutation testing of the core Rust crate (cargo-mutants). On a pull request we
 # only mutate the lines the PR changed (`--in-diff` vs the merge base) and fail
 # if any mutant survives the test suite — i.e. new/changed core code must be
-# exercised, not just compiled. The full sweep is slow (~2,900 mutants), so it
+# exercised, not just compiled. The full sweep is slow (~900 mutants), so it
 # runs on a weekly schedule (and on demand) rather than on every push: a gap the
 # incremental gate cannot see is one in code nobody is touching, which is worth
 # catching eventually but not worth blocking every PR on.
@@ -66,14 +66,9 @@ jobs:
           path: rust/mutants.out
           if-no-files-found: ignore
 
-  # Weekly (and on-demand) full sweep of the whole core crate, split into 8
-  # shards that run as parallel jobs. Unsharded, it does not fit one job: the
-  # 2026-11-23 scheduled run (2704 mutants then, -j 2) tested 1679 of them in
-  # the 6 h GitHub job limit and was cancelled, about 280 an hour. The sweep is
-  # now about 2,900 mutants, so one job would need over 10 h. Round-robin
-  # sharding gives each shard about 364 mutants from every file, about 1.3 h at
-  # that rate. A shard that still overruns fails at its own timeout, well
-  # before the platform's limit cancels it.
+  # The whole core, weekly and on demand: about 900 mutants at about 280 an
+  # hour. Eight parallel shards take under half an hour each, and one job would
+  # come close to the timeout.
   full:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest

@@ -1,9 +1,9 @@
 import sharp from "sharp";
+import { NULL_IQA_METRICS, computeIqaMetrics } from "./metrics/iqa.ts";
+import { NULL_RINGING, computeRinging } from "./metrics/local.ts";
+import { NULL_SPURIOUS, computeSpurious } from "./metrics/spurious.ts";
 import type { LocalMetrics, MetricResult } from "./types.ts";
-import { computeIqaMetrics, NULL_IQA_METRICS } from "./metrics/iqa.ts";
-import { computeRinging, NULL_RINGING } from "./metrics/local.ts";
-import { computeSpurious, NULL_SPURIOUS } from "./metrics/spurious.ts";
-import { upscaleRgba, type UpscalePolicy } from "./upscale.ts";
+import { type UpscalePolicy, upscaleRgba } from "./upscale.ts";
 
 /** An opaque RGB backdrop that translucent pixels are composited over. */
 export type Backdrop = readonly [number, number, number];
@@ -34,9 +34,6 @@ export const BACKDROP_SETS = {
     [128, 128, 128],
   ],
 } as const satisfies Record<string, readonly Backdrop[]>;
-
-/** Name of a backdrop set. */
-export type BackdropSetName = keyof typeof BACKDROP_SETS;
 
 /**
  * Blur sigma rule for the "as-rendered" metric set: LQIPs are shown with a
@@ -70,34 +67,13 @@ export interface ScoringConfig {
    */
   alphaFidelity?: boolean;
   /**
-   * Score the locally-computed artifact metrics -- ringing (`metrics/local.ts`),
-   * spurious detail and spectral deficit (`metrics/spurious.ts`). Defaults to
-   * **off**, and the report opts in.
-   *
-   * Optional-and-off rather than optional-and-on because the other entry points
-   * -- `rd-gate.ts`, `rd-budget.ts`, `entropy-budget.ts`, and `sweep.ts` unless
-   * its config opts in -- construct a config without this field and read only
-   * `metrics`. Defaulting it on made every one of them compute metrics they
-   * discard, which over a sweep's thousands of pairs is minutes per run for
-   * numbers nothing looks at.
-   *
-   * The cost is not small, and grew when spurious detail joined ringing.
-   * Measured on a warm metric cache over ~20 photographs and the full default
-   * lineup: **15 s with these off, 28 s with them on** — the pair roughly
-   * doubles a report run. That is why the report is the only entry point that
-   * opts in by default, and why a sweep has to ask.
+   * Also score ringing and spurious detail. Off unless asked for, because it
+   * about doubles the time of a run and only the report shows them.
    */
   artifacts?: boolean;
   /**
-   * Cap the spurious/deficit analysis grid to this longest edge, for every
-   * decode regardless of its own raster.
-   *
-   * Only meaningful with {@link artifacts}, and only wanted when a run compares
-   * decodes at *different* rasters — a tier ladder, above all. Both spectral
-   * scores are defined on the decode's own grid, so without this a tier-4 row
-   * and a tier-0 row are answers to different questions and their difference is
-   * partly the instrument. Set it to the smallest raster in the comparison and
-   * every arm is asked the same one.
+   * Longest edge of the grid spurious detail is measured on, for comparing
+   * decodes of different sizes. Without it each is measured on its own.
    */
   artifactGridEdge?: number;
 }
@@ -110,23 +86,14 @@ let scoringConfig: ScoringConfig = {
 };
 
 export function setScoringConfig(config: ScoringConfig): void {
-  // A non-positive or fractional cap is not a smaller comparison, it is no
-  // comparison: `analysisGrid` clamps to a 1x1 grid, `computeSpurious` declines
-  // it, and every arm then reports N/A for both spectral scores -- which is
-  // indistinguishable, in the printed table, from a run that simply never
-  // enabled `artifacts`. The one input on which the §13 ladder's comparability
-  // rests must not fail by looking like it was switched off.
+  // A grid under 2 px scores nothing, which would look like "not measured".
   const edge = config.artifactGridEdge;
   if (edge !== undefined && (!Number.isInteger(edge) || edge < 2)) {
     throw new Error(
-      `artifactGridEdge must be an integer of at least 2 px; got ${edge}. Below that the analysis grid collapses and every spectral score is declined, which reads as "not measured" rather than as an error.`,
+      `artifactGridEdge must be an integer of at least 2 px; got ${edge}`,
     );
   }
   scoringConfig = config;
-}
-
-export function getScoringConfig(): ScoringConfig {
-  return scoringConfig;
 }
 
 /**
@@ -476,6 +443,3 @@ export async function computeAllMetrics(
     local: { alphaMae, ...ringing, ...spurious },
   };
 }
-
-/** MetricResult with all fields null — for CSS-only formats that produce no raster output. */
-export const NULL_METRICS: MetricResult = NULL_IQA_METRICS;

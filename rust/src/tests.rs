@@ -85,7 +85,7 @@ fn has_alpha_flag_set_correctly() {
 
 #[test]
 fn decode_solid_color_pixels_exactly_uniform() {
-    // v0.6's exact-zero quantizer means a solid color stores all-zero AC,
+    // A solid color stores all-zero AC,
     // so every decoded pixel must be bit-identical — not just close.
     let rgba = solid_image(4, 4, 128, 128, 128, 255);
     let hash = ChromaHash::encode(4, 4, &rgba, Gamut::Srgb);
@@ -104,7 +104,8 @@ fn decode_solid_color_pixels_exactly_uniform() {
 #[test]
 fn solid_corner_colors_roundtrip_closely() {
     // The decode-aware DC search must keep saturated gamut-corner solids
-    // near-exact. v0.5 decoded solid blue as (0, 58, 214) — ΔE00 7.75.
+    // near-exact. An early version decoded solid
+    // blue as (0, 58, 214).
     for &(r, g, b) in &[
         (0u8, 0u8, 255u8),
         (255, 0, 0),
@@ -121,8 +122,7 @@ fn solid_corner_colors_roundtrip_closely() {
             .max((avg[1] as i32 - g as i32).abs())
             .max((avg[2] as i32 - b as i32).abs());
         // 8/255 per channel at a gamut corner is well under 1 ΔE00 in the
-        // insensitive regions (green) and ~1 in the sensitive ones (blue);
-        // v0.5's failure mode was 58/255 on the blue corner.
+        // insensitive regions (green) and ~1 in the sensitive ones (blue).
         assert!(
             err <= 8,
             "solid ({r},{g},{b}) decoded as ({},{},{}) — max channel err {err}",
@@ -135,7 +135,7 @@ fn solid_corner_colors_roundtrip_closely() {
 
 #[test]
 fn strip_capped_decode_is_not_blank() {
-    // v0.5 regression: a 1×100 red→blue strip decoded at max dims (1, 100)
+    // A past bug: a 1×100 red→blue strip decoded at max dims (1, 100)
     // rendered solid white (aliased cx=2 basis at a 1-px raster).
     let h = 100u32;
     let mut rgba = vec![0u8; (h * 4) as usize];

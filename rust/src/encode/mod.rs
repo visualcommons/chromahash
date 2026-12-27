@@ -16,7 +16,6 @@ use crate::dct::{CosTable, Spectrum, forward};
 use crate::header::{Header, unit_code};
 use crate::mulaw::MuLaw;
 use crate::select::SelectionOrder;
-use crate::timing::stage;
 
 /// Encode an image at a quality tier.
 ///
@@ -45,9 +44,7 @@ pub fn encode(w: u32, h: u32, rgba: &[u8], gamut: Gamut, tier: u8) -> Box<[u8]> 
     let AcLayout { l, c, alpha } = layout;
     let need = l.count.max(c.count).max(alpha.count);
     let order = SelectionOrder::new(aspect, tier, need);
-    stage!("selection");
     let (cos_x, cos_y) = CosTable::pair(size.0, size.1, order.take(need));
-    stage!("cos_tables");
     let transform = |plane: &[f64], count: usize| -> Spectrum {
         forward(plane, size, order.take(count), (&cos_x, &cos_y))
     };
@@ -55,17 +52,14 @@ pub fn encode(w: u32, h: u32, rgba: &[u8], gamut: Gamut, tier: u8) -> Box<[u8]> 
     let a_spec = transform(&planes.a, c.count);
     let b_spec = transform(&planes.b, c.count);
     let alpha_spec = planes.alpha.as_ref().map(|p| transform(p, alpha.count));
-    stage!("dct_forward");
 
     let dc = dc::choose([l_spec.dc, a_spec.dc, b_spec.dc]);
-    stage!("dc_search");
 
     let l_law = MuLaw::new(l.bits, MU_L);
     let c_law = MuLaw::new(c.bits, MU_C);
     let (l_scale, l_codes) = quantize::fit_scale(&l_spec, &l_law, L_SCALE_BITS, MAX_L_SCALE);
     let (a_scale, a_codes) = quantize::fit_scale(&a_spec, &c_law, A_SCALE_BITS, MAX_C_SCALE);
     let (b_scale, b_codes) = quantize::fit_scale(&b_spec, &c_law, B_SCALE_BITS, MAX_C_SCALE);
-    stage!("ac_quantize");
 
     let mut hash = vec![0u8; body_len_bytes(has_alpha, tier)];
     let mut out = Header {
@@ -96,6 +90,5 @@ pub fn encode(w: u32, h: u32, rgba: &[u8], gamut: Gamut, tier: u8) -> Box<[u8]> 
     }
     let written = out.position().div_ceil(8);
     debug_assert_eq!(hash.len(), written);
-    stage!("pack");
     hash.into_boxed_slice()
 }

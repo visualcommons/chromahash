@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc",
+    "test": "node --test 'dist/**/*.test.js'",
     "compare": "node dist/main.js",
     "generate-fixtures": "node dist/generate-fixtures.js",
     "format": "biome format --write .",

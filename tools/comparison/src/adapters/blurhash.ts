@@ -1,7 +1,7 @@
 import { decode, encode } from "blurhash";
-import type { FormatAdapter, FormatResult, ImageInput } from "../types.ts";
 import { rgbaToDataUri } from "../image-loader.ts";
 import { computeAllMetrics } from "../metrics.ts";
+import type { FormatAdapter, FormatResult, ImageInput } from "../types.ts";
 
 export class BlurHashAdapter implements FormatAdapter {
   readonly name: string;

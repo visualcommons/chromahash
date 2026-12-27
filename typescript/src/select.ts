@@ -53,7 +53,8 @@ function selectionKey(px: number, py: number): number {
   // Truncate toward zero, as the reference's integer division does.
   const x = Math.trunc(((s - t) * SEL_ONE) / p);
   const u =
-    (SEL_ONE + SEL_ANISO_Q12) * SEL_ONE - Math.floor((SEL_ANISO_Q12 * x * x) / SEL_ONE);
+    (SEL_ONE + SEL_ANISO_Q12) * SEL_ONE -
+    Math.floor((SEL_ANISO_Q12 * x * x) / SEL_ONE);
   const v = SEL_ONE * SEL_ONE + SEL_HV_Q12 * x;
   return p * Math.floor((u * v) / 2 ** 32);
 }

@@ -3,7 +3,6 @@
 use std::sync::OnceLock;
 
 use crate::constants::Gamut;
-use crate::timing::stage;
 use crate::transfer::{adobe_rgb_eotf, bt2020_pq_eotf, prophoto_rgb_eotf, srgb_eotf};
 
 /// Pixels converted at a time: small enough to stay in cache, and a multiple of
@@ -53,7 +52,6 @@ fn opacity(px: &[u8]) -> f64 {
 
 pub fn composite(rgba: &[u8], gamut: Gamut) -> Planes {
     let linear = linear_table(gamut);
-    stage!("eotf_lut");
 
     // The sums run in pixel order, so they round the same way everywhere.
     let pixels = rgba.len() / 4;
@@ -69,9 +67,7 @@ pub fn composite(rgba: &[u8], gamut: Gamut) -> Planes {
             g[i] = linear[px[1] as usize];
             b[i] = linear[px[2] as usize];
         }
-        stage!("linearize");
         crate::simd::oklab_forward_batch(&r[..n], &g[..n], &b[..n], gamut, out);
-        stage!("oklab_forward");
         for (px, lab) in src.chunks_exact(4).zip(out.iter()) {
             let alpha = opacity(px);
             for (sum, v) in mean.iter_mut().zip(lab) {
@@ -79,7 +75,6 @@ pub fn composite(rgba: &[u8], gamut: Gamut) -> Planes {
             }
             coverage += alpha;
         }
-        stage!("alpha_average");
     }
     if coverage > 0.0 {
         for sum in &mut mean {
@@ -97,12 +92,11 @@ pub fn composite(rgba: &[u8], gamut: Gamut) -> Planes {
             .collect()
     };
     let has_alpha = coverage < pixels as f64;
-    let planes = Planes {
+
+    Planes {
         l: plane(0),
         a: plane(1),
         b: plane(2),
         alpha: has_alpha.then(|| rgba.chunks_exact(4).map(opacity).collect()),
-    };
-    stage!("composite");
-    planes
+    }
 }

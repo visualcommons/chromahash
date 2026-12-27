@@ -12,7 +12,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ALPHA_IMAGES } from "../alpha-images.ts";
 import {
   COMMONS_API,
   type CommonsFacts,
@@ -20,15 +19,20 @@ import {
   UNFREE,
   admit,
   commonsFacts,
-  pinnedCommonsTitle,
-} from "../corpus-covariates.ts";
+  pinnedTitle,
+} from "../commons.ts";
 import { politeFetch } from "../corpus-pin.ts";
-import { GRAPHIC_IMAGES } from "../graphic-images.ts";
+import { type PinSet, pins } from "../corpus.ts";
 import { loadImage } from "../image-loader.ts";
-import { CURATED_IMAGES } from "../natural-images.ts";
 import { hardEdgeShare } from "./hard-edges.ts";
 
 const IMAGE_DIR = path.resolve(import.meta.dirname, "../../fixtures/sealed4");
+
+/** Titles in splits that were sealed and later dropped. */
+const RETIRED = path.resolve(
+  import.meta.dirname,
+  "../../fixtures/pins/retired.json",
+);
 
 const SEED = "large-tiers";
 const PER_GRAPHIC_KIND = 12;
@@ -225,12 +229,17 @@ async function pool(
   return taken;
 }
 
+/** Commons titles of every picture an earlier corpus pinned. */
+export function usedBefore(): string[] {
+  const sets: PinSet[] = ["photo", "graphic", "alpha"];
+  const now = sets.flatMap((s) => pins(s)).map((p) => pinnedTitle(p.source));
+  return [...now, ...(JSON.parse(readFileSync(RETIRED, "utf8")) as string[])];
+}
+
 /** Asks for every pool, saving after each so an interrupted run can resume. */
 async function facts(out: string): Promise<void> {
-  // Nothing already pinned, sealed or not, may be drawn again.
-  const pinned = [...CURATED_IMAGES, ...ALPHA_IMAGES, ...GRAPHIC_IMAGES].map(
-    (p) => pinnedCommonsTitle(p.source) ?? "",
-  );
+  // Nothing used before may be drawn again.
+  const pinned = usedBefore();
   const seen = {
     titles: new Set(pinned),
     authors: new Set<string>(),
@@ -275,7 +284,7 @@ export function thumbnailUrl(url: string): string {
 /** The committed list of sealed images. */
 export const SEALED_LIST = path.resolve(
   import.meta.dirname,
-  "../../fixtures/sealed4.json",
+  "../../fixtures/pins/sealed4.json",
 );
 
 /** Fetch any sealed image that is missing, and check every one. */

@@ -211,7 +211,7 @@ fn integration_decode_capped_vectors() {
 
 #[test]
 fn from_bytes_rejects_wrong_length() {
-    // v1 self-describing validation: the header fixes the exact byte length, so
+    // Self-describing validation: the header fixes the exact byte length, so
     // any other length is InvalidData. A zeroed byte 0 is tier *0* — the 21-byte
     // compact tier, not the 32-byte default — which is why the buffers below are
     // 16 and 33 rather than a fixed 32.
@@ -359,7 +359,7 @@ fn batch_encode_rejects_a_reserved_tier() {
 /// than only the default — a `len == 32` check is true of exactly one tier and
 /// says nothing about the other four. Same for the decoded raster, where a
 /// range check wide enough to pass at every tier cannot tell them apart.
-/// The reserved bit is how v1 reserves room for a future extension: a decoder
+/// The reserved bit is how the format reserves room for a future extension: a decoder
 /// that ignored it would accept a hash written by a later format and render
 /// garbage. Neither it nor a reserved tier code was exercised through this ABI.
 #[test]

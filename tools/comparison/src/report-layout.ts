@@ -9,13 +9,13 @@
  */
 
 import {
-  aspectFidelity,
   CHROMAHASH_RASTER_CAVEAT,
-  encoderInputFloor,
   REFLOW_CONTAINER_PX,
+  aspectFidelity,
+  encoderInputFloor,
 } from "./aspect.ts";
-import { METRIC_DOCS } from "./report-metrics.ts";
 import { esc } from "./html.ts";
+import { METRIC_DOCS } from "./report-metrics.ts";
 import type { FormatResult, FormatStat } from "./types.ts";
 
 /** The slice of a report entry this tab needs. */

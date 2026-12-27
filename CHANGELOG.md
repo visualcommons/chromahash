@@ -5,14 +5,11 @@ All notable changes to ChromaHash are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Wire-format generation v1, first released in 0.7.1, is versioned by the 3-bit `version`
-field in byte 0, and any format change increments it; a decoder rejects a generation it
-does not implement (see "What 'Stable' means here" at the top of `spec/README.md`). The
-package version is still pre-1.0, and the next release, 0.8, may change the format
-(`spec/V0.8-DECISIONS.md`). Before 0.7.1 the bitstream was not
-stable between minor versions: v0.2, v0.3 and v0.4 all shared header bit 47 = 1, so an
-older decoder applied to a newer hash silently produced garbled output. Applications spanning the 0.6/0.7 boundary MUST track
-the format version via producer-side metadata. See `spec/README.md` §2.5 for details.
+The format has its own version, a 3-bit field in the first byte of a hash. A
+decoder rejects a version it does not know. That field first appeared in 0.7.1:
+hashes made before then can't be recognised reliably, so an application that
+still holds some must record which release made them. The package is still
+pre-1.0, so a minor release may change the format.
 
 **Package coordinates change in 0.7.1.** The `justin13888` → `visualcommons` move
 renames two of them, and neither is picked up automatically by a dependency
@@ -33,6 +30,11 @@ crates.io, PyPI, NuGet, Go and SwiftPM coordinates are unchanged.
 
 <!-- git-cliff-unreleased-start -->
 ## [Unreleased]
+
+### Removed
+
+- **spec**: Quality tiers 3 (411 bytes) and 4 (1623 bytes). An ordinary WebP or AVIF thumbnail of the same size matched or beat them. Tier codes 3 to 7 are now reserved, and `from_bytes` rejects them. Hashes made by 0.7.x at tiers 0 to 2 still decode
+- **comparison**: The research harness, its results and the documents written from them. They are kept at the tag `archive/v0.8-research`
 <!-- git-cliff-unreleased-end -->
 
 ## [0.7.2] - 2026-09-01

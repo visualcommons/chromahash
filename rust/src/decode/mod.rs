@@ -16,7 +16,6 @@ use crate::header::{Header, scale_value, unit_value};
 use crate::math_utils::{clamp01, round_half_away_from_zero};
 use crate::mulaw::MuLaw;
 use crate::select::SelectionOrder;
-use crate::timing::stage;
 use gamma::GammaTable;
 
 /// One channel of a hash: its mean, and an amplitude per frequency.
@@ -63,12 +62,10 @@ fn render(hash: &[u8], w: usize, h: usize, output: Gamut) -> Vec<u8> {
     let (header, mut rest) = Header::read(hash);
     let [l_dc, a_dc, b_dc] = header.mean_oklab();
     let [l_scale, a_scale, b_scale] = header.scales();
-    stage!("header");
 
     let layout = ac_layout(header.has_alpha, header.tier);
     let need = layout.l.count.max(layout.c.count).max(layout.alpha.count);
     let order = SelectionOrder::new(header.aspect, header.tier, need);
-    stage!("selection");
 
     let alpha_head = header.has_alpha.then(|| {
         let dc = unit_value(rest.take(ALPHA_DC_BITS), ALPHA_DC_BITS);
@@ -80,17 +77,13 @@ fn render(hash: &[u8], w: usize, h: usize, output: Gamut) -> Vec<u8> {
     let mut b = Channel::read(&mut rest, &layout.c, MU_C, (b_dc, b_scale), &order);
     let mut alpha =
         alpha_head.map(|head| Channel::read(&mut rest, &layout.alpha, MU_L, head, &order));
-    stage!("ac_dequant");
 
     for channel in [&mut l, &mut a, &mut b].into_iter().chain(&mut alpha) {
         channel.limit_to(w, h);
     }
-    stage!("frequency_filter");
     let (cos_x, cos_y) = CosTable::pair(w, h, order.take(need));
     let cos = (&cos_x, &cos_y);
-    stage!("cos_tables");
     let gamma = GammaTable::shared(output);
-    stage!("gamma_lut");
 
     let mut rgba = Vec::with_capacity(w * h * 4);
     for y in 0..h {
@@ -105,7 +98,6 @@ fn render(hash: &[u8], w: usize, h: usize, output: Gamut) -> Vec<u8> {
             rgba.push(round_half_away_from_zero(255.0 * opacity) as u8);
         }
     }
-    stage!("render");
     rgba
 }
 

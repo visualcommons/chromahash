@@ -42,28 +42,12 @@ simd = []
 # (native) or `mise run test:simd:emulated` (every target via QEMU/wasmtime).
 simd-diff-tests = ["simd"]
 
-# `bench-internals` (off by default) compiles the stage timing in src/timing.rs
-# and the two examples that read it, for `mise run benchmark:stages`. Without it
-# the marks expand to nothing. It has no tests, so it is not part of `full`.
-bench-internals = []
-
 # Everything there are tests for: what CI and `mise run test` build.
 full = ["spec-vectors", "simd", "simd-diff-tests"]
 
 [[test]]
 name = "spec_vectors"
 required-features = ["spec-vectors"]
-
-[[example]]
-name = "bench_stages"
-required-features = ["bench-internals"]
-
-# Also needs `spec-vectors`: before timing anything it decodes every shared
-# decode vector through the instrumented build and requires the spec's bytes,
-# which reads the sibling spec/ dir exactly as tests/spec_vectors.rs does.
-[[example]]
-name = "bench_decode_stages"
-required-features = ["bench-internals", "spec-vectors"]
 
 [dev-dependencies]
 # Test-only: randomized property tests for the invariants the golden vectors

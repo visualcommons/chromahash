@@ -44,8 +44,7 @@ alias = "format:fix"
 depends = [
   "format:rust", "format:c", "format:wasm", "format:ts", "format:jvm",
   "format:swift", "format:go", "format:python", "format:csharp", "format:android",
-  "format:compare", "format:thumbhash", "format:gamutref", "format:benchmark",
-  "format:fuzz",
+  "format:compare", "format:gamutref", "format:fuzz",
 ]
 
 [tasks."format:check"]
@@ -54,33 +53,31 @@ depends = [
   "format:check:rust", "format:check:c", "format:check:wasm", "format:check:ts",
   "format:check:jvm", "format:check:swift", "format:check:go", "format:check:python",
   "format:check:csharp", "format:check:android", "format:check:compare",
-  "format:check:thumbhash", "format:check:gamutref", "format:check:benchmark",
-  "format:check:fuzz",
+  "format:check:gamutref", "format:check:fuzz",
 ]
 
 [tasks.lint]
 description = "Lint all implementations"
 depends = [
-  "lint:rust", "lint:c", "lint:wasm", "lint:ts", "lint:jvm", "lint:swift",
+  "lint:rust", "lint:c", "lint:wasm", "lint:ts", "lint:jvm",
   "lint:go", "lint:python", "lint:csharp", "lint:android", "lint:compare",
-  "lint:thumbhash", "lint:gamutref", "lint:benchmark", "lint:fuzz",
+  "lint:gamutref", "lint:fuzz",
 ]
 
 [tasks."lint:fix"]
 description = "Auto-fix linting in all implementations"
 depends = [
   "lint:fix:rust", "lint:fix:c", "lint:fix:wasm", "lint:fix:ts", "lint:fix:jvm",
-  "lint:fix:swift", "lint:fix:go", "lint:fix:python", "lint:fix:csharp",
-  "lint:fix:android", "lint:fix:compare", "lint:fix:thumbhash",
-  "lint:fix:gamutref", "lint:fix:benchmark", "lint:fix:fuzz",
+  "lint:fix:go", "lint:fix:python", "lint:fix:csharp",
+  "lint:fix:android", "lint:fix:compare", "lint:fix:gamutref", "lint:fix:fuzz",
 ]
 
 [tasks.test]
 description = "Run all tests"
 depends = [
   "test:rust", "test:c", "test:wasm", "test:ts", "test:jvm", "test:swift",
-  "test:go", "test:python", "test:csharp", "test:android", "test:thumbhash",
-  "test:gamutref", "test:benchmark",
+  "test:go", "test:python", "test:csharp", "test:android", "test:gamutref",
+  "test:compare",
 ]
 
 [tasks.build]
@@ -88,7 +85,7 @@ description = "Build all implementations"
 depends = [
   "build:rust", "build:c", "build:wasm", "build:ts", "build:jvm", "build:swift",
   "build:go", "build:python", "build:csharp", "build:android:crate",
-  "build:thumbhash", "build:gamutref",
+  "build:gamutref",
 ]
 
 # ─── Rust ────────────────────────────────────────────────────────────────────
@@ -138,7 +135,7 @@ run = "rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu wasm
 
 # cargo-mutants applies small code mutations and checks the tests catch each one;
 # a surviving (MISSED) mutant is a test gap. Arguments pass through to
-# cargo-mutants. Full sweep of the core crate — slow (~2,900 mutants); the hk
+# cargo-mutants. Full sweep of the core crate — slow (~900 mutants); the hk
 # pre-push hook and CI use the diff form (mutants:rust:diff).
 [tasks."mutants:rust"]
 description = "Mutation-test the core Rust crate (full sweep, slow)"
@@ -511,74 +508,6 @@ run = "pnpm --prefix tools/comparison run lint"
 description = "Auto-fix comparison tool lint findings (Biome)"
 run = "pnpm --prefix tools/comparison run lint:fix"
 
-# ─── Benchmark driver (Python) ────────────────────────────────────────────────
-# The original cross-language performance harness, superseded by the unified perf
-# sweep in tools/comparison/src/perf/ that `benchmark` now runs. No task here
-# executes it — the first four tasks below only lint and format the directory
-# (test:benchmark tests record_stages.py, the §1/§1.1 recorder beside it), to the
-# same contract as the `python/` package (see tools/benchmark/pyproject.toml).
-# It survives as a local investigation tool and as the only harness that carries
-# the ThumbHash timing baselines; nothing it prints is published.
-
-[tasks."format:benchmark"]
-description = "Format the benchmark driver (Ruff)"
-alias = "format:fix:benchmark"
-run = "uvx ruff format tools/benchmark"
-
-[tasks."format:check:benchmark"]
-description = "Check benchmark driver formatting (Ruff)"
-run = "uvx ruff format --check tools/benchmark"
-
-[tasks."lint:benchmark"]
-description = "Lint the benchmark driver (Ruff)"
-run = "uvx ruff check tools/benchmark"
-
-[tasks."lint:fix:benchmark"]
-description = "Auto-fix benchmark driver lint findings (Ruff)"
-run = "uvx ruff check --fix tools/benchmark"
-
-# record_stages.py is the one module here whose output is published: it writes
-# baselines/perf-stages.json and baselines/perf-decode-stages.json, which
-# verify:benchmark gates PERFORMANCE.md §1 and §1.1 against. Its tests run it in
-# a throwaway git repo under tools/benchmark/output/ (ignored): per-cell merging,
-# refusal of another schema, a decode cell refused without its spec-vector
-# check, and a dirty probe that excludes only the recorder's own two outputs.
-# Standard library only.
-[tasks."test:benchmark"]
-description = "Test the §1/§1.1 stages recorder (tools/benchmark/record_stages.py)"
-run = "python3 -m unittest discover -s tools/benchmark -p 'test_*.py'"
-
-# ─── ThumbHash baseline (native Rust) ─────────────────────────────────────────
-# Standalone benchmark harness crate (keeps the core chromahash crate zero-dep).
-
-[tasks."format:thumbhash"]
-description = "Format the ThumbHash baseline crate"
-alias = "format:fix:thumbhash"
-run = "cargo fmt --manifest-path tools/thumbhash-rs/Cargo.toml"
-
-[tasks."format:check:thumbhash"]
-description = "Check ThumbHash baseline formatting"
-run = "cargo fmt --manifest-path tools/thumbhash-rs/Cargo.toml --check"
-
-[tasks."lint:thumbhash"]
-description = "Clippy the ThumbHash baseline crate"
-run = "cargo clippy --manifest-path tools/thumbhash-rs/Cargo.toml --all-targets -- -D warnings"
-
-[tasks."lint:fix:thumbhash"]
-description = "Auto-fix clippy findings in the ThumbHash baseline crate"
-run = [
-  "cargo clippy --manifest-path tools/thumbhash-rs/Cargo.toml --all-targets --fix --allow-staged --allow-dirty",
-  "cargo clippy --manifest-path tools/thumbhash-rs/Cargo.toml --all-targets -- -D warnings",
-]
-
-[tasks."build:thumbhash"]
-description = "Build the ThumbHash baseline crate"
-run = "cargo build --manifest-path tools/thumbhash-rs/Cargo.toml"
-
-[tasks."test:thumbhash"]
-description = "Test the ThumbHash baseline crate"
-run = "cargo test --manifest-path tools/thumbhash-rs/Cargo.toml"
-
 # ─── Gamut → sRGB reference (delegates to gamut-color) ────────────────────────
 # Standalone crate (keeps the core chromahash crate zero-dep). Wraps gamut's
 # color primitives for the comparison harness's metric-reference conversion.
@@ -637,93 +566,31 @@ description = "Generate the LQIP comparison report"
 depends = ["build:compare", "cbuild:go", "cbuild:swift", "cbuild:ts", "cbuild:python", "cbuild:csharp"]
 run = "pnpm --prefix tools/comparison run compare"
 
-# Local-only: compare chromahash's own format versions (v0.2–v0.6 + the current
-# working tree, the primary variant) to gauge whether current changes improve
-# quality. v0.6 is the immediate predecessor and the one baseline that matters
-# for an A/B — it and a default-tier working tree are both exactly 32 bytes, so
-# the comparison is equal-budget. Each tag is built as a release encode_stdin in
-# a cached git worktree under tools/comparison/.versions/ (gitignored). Not run
-# in CI. Requires iqa-cli on PATH (run `mise run install:iqa` once). Writes
-# output/versions-report.{html,json}.
-[tasks."compare:versions"]
-description = "Local-only: compare chromahash format versions (v0.2–v0.6 + current)"
-depends = ["build:compare"]
-run = "node tools/comparison/dist/main.js --versions v0.2,v0.3,v0.4,v0.5,v0.6,current"
-
-# Rate–distortion comparison: sweep every format's quality knob (ChromaHash
-# codes 1–4, BlurHash components, lqip-modern sizes) plus equal-byte WebP/JPEG/
-# AVIF (+JXL when cjxl/djxl are on PATH) and raw-RGB565 baselines at the four
-# ChromaHash tier byte anchors (32/108/411/1623 B), on the photographic corpus
-# only. Requires iqa-cli on PATH (run `mise run install:iqa` once). Writes
-# output/rd-report.{html,json} — never clobbers the standard report.
+# Quality against size: every format's settings, and WebP, JPEG and AVIF at the
+# sizes of the ChromaHash tiers. Writes output/rd-report.{html,json}.
 [tasks."compare:rd"]
-description = "Cross-format rate–distortion comparison report"
+description = "Generate the quality-against-size report"
 depends = ["build:compare"]
 run = [
-  "cargo build --manifest-path rust/Cargo.toml --release --features research-render --example encode_stdin",
+  "cargo build --manifest-path rust/Cargo.toml --release --example encode_stdin",
   "node tools/comparison/dist/main.js --rd",
 ]
 
-# Cross-format rate-distortion at arbitrary byte budgets, on the same corpus
-# split as `sweep` — so a ladder row and a ThumbHash row are directly comparable.
-# Emits a guard-aware winner-per-metric summary alongside the curve. Long: it
-# re-encodes WebP/JPEG/AVIF at every budget (~1h per split).
-[tasks."rd:budget"]
-description = "Cross-format rate–distortion at arbitrary byte budgets"
+[tasks."test:compare"]
+description = "Test the comparison tool"
 depends = ["build:compare"]
-run = [
-  "cargo build --manifest-path rust/Cargo.toml --release --features research-render --example encode_stdin",
-  "node tools/comparison/dist/rd-budget.js",
-]
-
-[tasks."cfl:probe"]
-description = "Chroma-from-luma sizing probe (per-index chroma predictability from luma)"
-depends = ["build:compare"]
-run = [
-  "cargo build --manifest-path rust/Cargo.toml --release --features research-render --example encode_stdin",
-  "node tools/comparison/dist/cfl-probe.js",
-]
-
-[tasks."coeff:stats"]
-description = "AC entropy headroom, and l2-ball prefix energy vs the best fixed/oracle set"
-depends = ["build:compare"]
-run = [
-  "cargo build --manifest-path rust/Cargo.toml --release --features research-render --example encode_stdin",
-  "node tools/comparison/dist/coeff-stats.js",
-]
-
-[tasks."entropy:budget"]
-description = "What entropy-coding the AC payload would buy, costed leave-one-image-out"
-depends = ["build:compare"]
-run = [
-  "cargo build --manifest-path rust/Cargo.toml --release --features research-render --example encode_stdin",
-  "node tools/comparison/dist/entropy-budget.js",
-]
-
-# Train Lloyd-Max codebooks and run the chroma VQ probe on the tune split's
-# dumped coefficients (→ output/sweeps/tables.json with ready-to-paste
-# CHROMAHASH_TUNE fragments for the companding-family sweep).
-[tasks."train:tables"]
-description = "Train Lloyd-Max codebooks and run the chroma VQ probe"
-depends = ["build:compare"]
-run = [
-  "cargo build --manifest-path rust/Cargo.toml --release --features research-render --example encode_stdin",
-  "node tools/comparison/dist/train-tables.js",
-]
+run = "pnpm --prefix tools/comparison run test"
 
 # ─── Quality gate ───────────────────────────────────────────────────────────
 
-# Default-tier (code 1, 32 B) R-D regression gate: encode a fixed handful of content-pinned corpus
-# photos, score mean ΔE00, and compare it against the checked-in baseline
-# tools/comparison/baselines/rd-gate.json. Deliberately small — a few images, no
-# codec baselines — so CI can run it on every push; `compare:rd` and the sweeps
-# remain the full picture. Two-sided: an improvement past tolerance also fails,
-# because a stale baseline gates nothing. Requires iqa-cli (`mise run install:iqa`).
+# Encode eight pinned photographs at the default tier and compare the mean
+# colour difference with tools/comparison/baselines/rd-gate.json. Needs iqa-cli
+# (`mise run install:iqa`).
 [tasks."rd:gate"]
 description = "Encoder quality regression gate (mean ΔE00 vs the checked-in baseline)"
 depends = ["build:compare"]
 run = [
-  "cargo build --manifest-path rust/Cargo.toml --release --features research-render --example encode_stdin",
+  "cargo build --manifest-path rust/Cargo.toml --release --example encode_stdin",
   "node tools/comparison/dist/rd-gate.js",
 ]
 
@@ -733,48 +600,8 @@ run = [
 description = "Refresh the R-D gate baseline after an intended encoder change"
 depends = ["build:compare"]
 run = [
-  "cargo build --manifest-path rust/Cargo.toml --release --features research-render --example encode_stdin",
+  "cargo build --manifest-path rust/Cargo.toml --release --example encode_stdin",
   "node tools/comparison/dist/rd-gate.js --update",
-]
-
-# Assert the properties the harness's own metrics are designed around: a decode
-# that is merely a low-pass of the reference must score exactly zero ringing, a
-# uniform tint must be absorbed as bias rather than scored as an artifact, and
-# the luma/chroma decomposition must be orthogonal. This tool has no test
-# framework (TESTING.md), so these are the falsifiable claims behind the
-# locally-computed metrics -- if the low-pass case ever scores non-zero, the
-# window-radius derivation is wrong and every ringing number is noise. It also
-# covers the three pure joins `stratify` reads per-image scores through
-# (`stratify-core.ts`) -- the Pearson coefficient, the equal-count binning and
-# the positional-alignment check -- because EXPERIMENTS.md 13.3 is the one table
-# no sweep binds, so no other gate reaches them. Likewise the rules
-# verify:benchmark decides pass, skip and fail by (`verify-benchmark-core.ts`)
-# and the perf driver's absent/broken probe classification that feeds them
-# (`perf/availability.ts`): the gate's own run only ever exercises the one state
-# the committed baseline is in. It also pins benchmark:counts
-# (`perf/counts-core.ts`): its ratio arithmetic, the A B / B A block pairing,
-# the refusal on an unavailable counter and on runs from different CPUs, and the
-# committed counts schema, which has no wall-clock field and which every record
-# under results/counts/ab/ must match. Pure computation plus a few `node -e` spawns: no
-# iqa-cli, no corpus, no network.
-[tasks."selftest:metrics"]
-description = "Self-check the locally-computed metrics (ringing, spurious detail, deficit, aspect), stratify's joins, the sweeps' inference (Holm, interval guards, correlation thresholds), and verify:benchmark's pass/skip/fail rules"
-depends = ["build:compare"]
-run = "node tools/comparison/dist/metric-selftest.js"
-
-# Asserts that fanning the image loop across cores does not move a published
-# number. Runs the real orchestrator twice over the generated synthetic corpus —
-# once at --jobs 1, once wide — and diffs the reports. Then runs one small sweep
-# (synthesis-window, two images) twice with the metric cache off, requires the
-# two results to be identical, and requires them to reproduce the committed
-# tools/comparison/results/synthesis-window.json within 1e-5 relative. That half
-# needs the release encoder, iqa-cli and the two pinned corpus photos it scores.
-[tasks."selftest:determinism"]
-description = "Assert a concurrent run scores identically to a serial one, and a sweep reproduces its committed result"
-depends = ["build:compare"]
-run = [
-  "cargo build --manifest-path rust/Cargo.toml --release --features research-render --example encode_stdin",
-  "node tools/comparison/dist/determinism-check.js",
 ]
 
 # Pin iqa-cli against reference data: its CIEDE2000 against the 34 Sharma, Wu &
@@ -789,53 +616,6 @@ description = "Pin iqa-cli against the Sharma CIEDE2000 pairs and a committed go
 depends = ["build:compare"]
 run = "node tools/comparison/dist/metric-reference-test.js"
 
-# Check every table in spec/EXPERIMENTS.md against the committed sweep results
-# in tools/comparison/results/ (per-image scores plus provenance, written by
-# `mise run sweep` and rd-budget). The document is transcribed by hand, so a
-# re-run of a sweep silently invalidates it; this is the only thing that
-# notices. Every table is either bound or listed with a reason, and each bound
-# table is held to a declared cell count. ci-comparison.yml runs it --strict.
-#   --list-unbound   tables with no binding, and why
-#   --list-unbound-columns
-#                    per bound table, which of its columns are checked and which
-#                    are not. A binding is a per-COLUMN map, so a table is green
-#                    on what it binds and silent about the rest; four stale
-#                    columns survived behind passing tables that way (§9.5).
-#                    The normal run prints a PARTIAL line for each.
-#   --section 11.5   just one section
-#   --fix            rewrite disagreeing cells from the measured values
-#   --strict         treat a SKIP as a failure, and refuse a result recorded
-#                    from a dirty tree, by an unpinned iqa-cli or on unpinned
-#                    corpus bytes, and a run that checked nothing. Without it a
-#                    missing result is reported and tolerated, which is how
-#                    three of EXPERIMENTS.md's tables sat unreproducible behind
-#                    a green run until the 2026-09 re-baseline (§9.5).
-#   --results-dir D  read results from D instead (a scratch re-run, say)
-[tasks."verify:experiments"]
-description = "Check every table in spec/EXPERIMENTS.md against the committed sweep results"
-depends = ["build:compare"]
-run = "node tools/comparison/dist/verify-experiments.js"
-
-# Regenerate the attribution files of the three Wikimedia Commons corpora from
-# the pin tables that fetch them: fixtures/natural/LICENSES.md from
-# src/natural-images.ts, fixtures/alpha/LICENSES.md from src/alpha-images.ts,
-# and fixtures/graphic/LICENSES.md from src/graphic-images.ts. The attribution
-# 87 images require cannot drift from the tables that name them, and an image
-# marked withdrawn renders as withdrawn rather than as freely licensed (#92).
-# `--check` fails when any file and its table disagree, and is what
-# ci-comparison.yml runs.
-#   --check   fail if any LICENSES.md is stale rather than rewriting it
-#   --probe   ask Wikimedia Commons whether every pinned photographic, alpha and
-#             graphics source still exists at its pinned URL, and whether each
-#             recorded licence is still the one Commons records. Exit 1 when
-#             one no longer holds, 2 when Commons could not be asked. It needs
-#             the network, so CI does not run it (#83: a holdout image was
-#             deleted as a copyright violation, and --check could not notice).
-[tasks."corpus:licenses"]
-description = "Regenerate the three Commons corpus attribution files from their pin tables (--check: fail if stale), or --probe the pinned sources"
-depends = ["build:compare"]
-run = "node tools/comparison/dist/corpus-licenses.js"
-
 # Experiment records are Apple Pkl, one per directory in experiments/. Evaluating
 # one checks its types, its required fields and the digest of every result file.
 [tasks.experiments]
@@ -848,94 +628,25 @@ depends = ["build:compare"]
 usage = 'arg "<name>" help="A directory in experiments/"'
 run = "experiments/${usage_name?}/run.sh"
 
-# Read a sweep's per-image scores against the covariates natural-images.ts
-# records per image -- mean L*, mean chroma C*, Laplacian detail energy (mean
-# |4-neighbour Laplacian| of L*), all measured on the same upright 512 px
-# reference the harness scores against by `corpus-covariates.js --files`, which
-# defines them (#102). Every table in EXPERIMENTS.md is an
-# aggregate, which is the right unit for choosing a constant and the wrong one
-# for deciding what to change: a mean says the format invents structure, not
-# which pictures it invents it on.
-#   stratify <sweep> [--metric spurious|deficit|ringing|ciede]
-#                    [--by detail|lightness|chroma] [--bins 3]
-[tasks."stratify"]
-description = "Read a sweep's per-image scores against the corpus covariates"
-depends = ["build:compare"]
-run = "node tools/comparison/dist/stratify.js"
-
-# Re-derive a committed sweep's paired inference without re-scoring it: every
-# metric of every arm against a reference arm (the incumbent by default), the
-# 95% paired interval, the raw and Holm-adjusted p side by side, and the guard
-# verdict on intervals beside the point-mean one. `--seed-sensitivity`
-# re-derives every committed ΔE00 interval under other bootstrap seeds, and
-# `--resample-change` at the interval resample count used before 10,000 (and
-# the guard verdicts read off them), the two checks EXPERIMENTS.md §13.5
-# records. `--baseline-from` takes the reference arm from a second result
-# scored over the same images.
-#   arms <result> [--baseline LABEL [--baseline-from RESULT]]
-#   arms --seed-sensitivity [--seeds 20] [<result>...]
-#   arms --resample-change [--from 1000] [<result>...]
-[tasks."arms"]
-description = "Paired intervals, Holm-adjusted p and interval guards for a committed sweep"
-depends = ["build:compare"]
-run = "node tools/comparison/dist/arms.js"
-
-# Assert every sweep arm sets the constants its own label names. A tune string
-# is applied on top of Tunables::DEFAULT, so an omitted knob inherits whatever
-# ships -- which meant that once §10 adopted the §8 recipe, every arm whose
-# label named a pre-adoption constant was measuring the adopted one. Four arms
-# of holdout-candidates returned one bit-identical number that way, and
-# v07-holdout-alpha's incumbent encoded to 40 bytes rather than the 32 its label
-# claimed. This is a property of the config alone: no corpus, no encoder, no
-# sweep output, so it runs in CI. Configs left unpinned on purpose declare
-# `unpinnedLabels` with the reason (EXPERIMENTS.md §9.5).
-#   --list   what each label is read to name
-[tasks."verify:sweep-labels"]
-description = "Check every sweep arm sets the constants its label names"
-depends = ["build:compare"]
-run = "node tools/comparison/dist/verify-sweep-labels.js"
-
-# Check the figures the rest of the repo quotes FROM spec/EXPERIMENTS.md.
-# verify:experiments closes the loop between the sweeps and that document; this
-# closes the one after it, for README.md, spec/README.md, spec/RATIONALE.md and
-# rust/src/constants.rs, which restate its numbers by hand and had never been
-# checked. The 2026-09 re-baseline left six of them wrong, two citing a section
-# that had never held the figure. Deliberately checks against the *document*,
-# not the sweeps: that chain is gated by verify:experiments against the
-# committed results, so the two together hold every quoted figure to a run.
-#   --list   print the register and exit
-[tasks."verify:claims"]
-description = "Check the figures other files quote from spec/EXPERIMENTS.md"
-depends = ["build:compare"]
-run = "node tools/comparison/dist/verify-claims.js"
-
-# Check every table in spec/PERFORMANCE.md against the committed perf runs in
-# tools/comparison/baselines/hosts/<host>/ and the stage baselines beside them.
-# The document is transcribed by hand, so a re-run silently invalidates it — and
-# it had: the committed baseline was a bounded run from a dirty tree, while §2,
-# §3, §4, §5 and §6 quoted a --full run that was never committed. A value passes
-# inside its cell's range or within ±5%; prose figures are bound too. A baseline
-# the change adds must carry HEAD's measured-source digest; VERIFY_BENCHMARK_BASE
-# overrides the ref "new" is judged against (default: the merge-base with
-# origin/master). Sibling of verify:experiments, which does the same for
-# EXPERIMENTS.md.
-#   --list-unbound   tables with no binding
-#   --list-cells     every cell id the committed runs provide
-#   --section 7      just one section
-#   --fix            rewrite only the figures outside their band; refuses while
-#                    the committed runs themselves fail
-[tasks."verify:benchmark"]
-description = "Check every table in spec/PERFORMANCE.md against the committed perf runs"
-depends = ["build:compare"]
-run = "node tools/comparison/dist/verify-benchmark.js"
-
 # ─── Benchmark ──────────────────────────────────────────────────────────────
 
+# Times every language on this machine and writes the figures behind
+# experiments/speed. Needs a quiet machine: it refuses to start on a busy one.
+[tasks."benchmark:session"]
+description = "Time every language, on a quiet machine (about an hour)"
+depends = ["build:benchmark", "build:benchmark:scalar"]
+run = "node tools/comparison/dist/bench.js --out experiments/speed/result.json"
+
+[tasks."benchmark:smoke"]
+description = "Check that every built language answers the benchmark (figures mean nothing)"
+depends = ["build:compare"]
+run = "node tools/comparison/dist/bench.js --smoke --out tools/comparison/output/smoke.json"
+
 [tasks."build:benchmark"]
-description = "Build every benchmark harness (release), incl. both ThumbHash baselines"
+description = "Build every benchmark harness (release)"
 depends = ["cbuild:go", "cbuild:swift", "cbuild:ts", "cbuild:python", "cbuild:csharp"]
 run = [
-  "cargo build --manifest-path rust/Cargo.toml --release --features research-render --example encode_stdin",
+  "cargo build --manifest-path rust/Cargo.toml --release --example encode_stdin",
   "pnpm --prefix typescript run build",
   "( cd go && CGO_ENABLED=1 go build -o encode-stdin ./cmd/encode-stdin )",
   "( cd bindings/uniffi/jvm && ./gradlew installDist -q )",
@@ -949,7 +660,6 @@ run = [
        echo "build:benchmark: SKIPPED Swift — no xcframework off macOS (see cbuild:swift)." >&2
    fi''',
   "dotnet build csharp/src/Chromahash.Cli -c Release --verbosity quiet",
-  "cargo build --manifest-path tools/thumbhash-rs/Cargo.toml --release",
   "pnpm --prefix tools/comparison run build",
 ]
 
@@ -962,29 +672,6 @@ run = """
 CARGO_TARGET_DIR=rust/target/scalar cargo build --manifest-path rust/Cargo.toml \
     --release --no-default-features --example encode_stdin
 """
-
-# One bounded sweep, written to tools/comparison/output/perf/. Re-measuring the
-# document is `benchmark:session` (mise-tasks/benchmark/session), which runs the
-# bounded pair, the full supplement and the stage recorders, copies the sweeps
-# into baselines/hosts/<host>/ and runs verify:benchmark --fix. Flags pass
-# through: --processes, --reps, --pin, --max-load, --force-loaded,
-# --wait-for-load [SECONDS], --plan, --host-id.
-[tasks.benchmark]
-description = "Unified perf sweep: time x bytes across every lever and implementation"
-depends = ["build:benchmark", "build:benchmark:scalar", "build:compare"]
-run = "node tools/comparison/dist/perf/run.js"
-
-# Only the cells the bounded matrix does not hold (perf/plan.ts): a supplement,
-# never an override, so committing it re-baselines nothing else.
-[tasks."benchmark:full"]
-description = "Unified perf sweep, the exhaustive matrix's cells the bounded one lacks"
-depends = ["build:benchmark", "build:benchmark:scalar", "build:compare"]
-run = "node tools/comparison/dist/perf/run.js --full"
-
-[tasks."benchmark:quick"]
-description = "Smoke-test the bench contract across every harness (~2 min, numbers not meaningful)"
-depends = ["build:compare"]
-run = "node tools/comparison/dist/perf/run.js --quick --reps 1"
 
 # ─── Batch benchmarks ─────────────────────────────────────────────────────────
 # Intentionally sequential — running these in parallel would skew the numbers,

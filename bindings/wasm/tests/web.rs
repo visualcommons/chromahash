@@ -140,7 +140,7 @@ fn from_bytes_accepts_every_tier_and_rejects_wrong_lengths() {
     }
 }
 
-/// The reserved bit is how v1 reserves room for a future extension: a decoder
+/// The reserved bit is how the format reserves room for a future extension: a decoder
 /// that ignored it would accept a hash written by a later format and render
 /// garbage. Neither it nor a reserved tier code was exercised here.
 #[wasm_bindgen_test]

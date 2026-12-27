@@ -7,7 +7,7 @@
  * with different rasters therefore answer the same question on the same grid.
  */
 
-import { srgbToLab } from "../corpus-covariates.ts";
+import { srgbToLab } from "../lab.ts";
 import { type Lab, ciede2000 } from "./ciede2000.ts";
 
 /** An opaque RGBA raster. */

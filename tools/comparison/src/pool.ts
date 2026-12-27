@@ -1,17 +1,8 @@
 /**
- * Bounded-concurrency helpers.
+ * Run many jobs at once, a few at a time.
  *
- * Every loop in this harness — images, adapters, sweep variants, harness
- * languages — is embarrassingly parallel, and every one of them ran serially.
- * The work is dominated by `iqa-cli` subprocesses and sharp encodes, so the
- * throttle that matters is the one around the subprocess (see
- * {@link metricSemaphore} in `metrics/iqa.ts`); the fan-out above it only needs
- * to be wide enough to keep that throttle fed.
- *
- * **Results are placed by index, never pushed on completion.** Every mean in
- * the report is a naive left-fold (`report.ts`), so the summation order has to
- * follow input order for the output to stay bit-identical to a serial run. That
- * property is what `mise run selftest:determinism` asserts.
+ * Results are placed by index, never in the order they finish: means are plain
+ * sums, so another order would change their last digits.
  */
 
 import os from "node:os";
@@ -35,9 +26,7 @@ export function defaultJobs(): number {
 /**
  * Map `items` through `fn` with at most `limit` in flight, preserving order.
  *
- * `limit <= 1` runs strictly serially — the reference execution the determinism
- * gate compares against, and the mode a caller should use when it is timing
- * something (a contended core makes a wall-clock number meaningless).
+ * `limit <= 1` runs one at a time.
  */
 export async function mapConcurrent<T, R>(
   items: readonly T[],

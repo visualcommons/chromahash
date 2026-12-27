@@ -13,7 +13,7 @@ pub const SEL_Q: u32 = 12;
 /// `1 << SEL_Q` — Q12 unity.
 pub const SEL_ONE: i64 = 1 << SEL_Q;
 
-/// The integer sort key of one candidate frequency. Per spec §6.2 (v1).
+/// The integer sort key of one candidate frequency. Per spec §6.2.
 ///
 /// The order is `priority · (1 + aniso·sin²2θ) · (1 + hv·cos2θ)` — human contrast
 /// sensitivity is lower on the diagonals, so the budget buys axis-aligned detail
@@ -31,9 +31,7 @@ pub const SEL_ONE: i64 = 1 << SEL_Q;
 /// ```
 ///
 /// `A`/`H` are `aniso`/`hv` in Q12; `>>` is an arithmetic (floor) shift and `/`
-/// truncates toward zero. With `A = H = 0` the key is exactly `p << 16`, so the
-/// unweighted order of v0.6 is this order with the weights zeroed, coefficient
-/// for coefficient. Every intermediate stays under 2^51 for the parameter ranges
+/// truncates toward zero. With `A = H = 0` the key is exactly `p << 16`. Every intermediate stays under 2^51 for the parameter ranges
 /// the format allows (`aniso ∈ [0, 8]`, `|hv| < 1`) at every tier, so an
 /// implementation with exact 53-bit integers — a JavaScript `number` — computes
 /// it without a bignum, and the order is bit-exact across languages.

@@ -46,6 +46,6 @@ Temporary Items
 *.iml
 .todos/
 
-# Python bytecode caches (tools/benchmark, spec/).
+# Python bytecode caches (spec/).
 __pycache__/
 *.py[cod]

@@ -2,37 +2,27 @@ import { BlurHashAdapter } from "../adapters/blurhash.ts";
 import { ChromaHashAdapter } from "../adapters/chromahash.ts";
 import {
   CodecThumbAdapter,
-  isJxlAvailable,
   type ThumbCodec,
+  isJxlAvailable,
 } from "../adapters/codec-thumb.ts";
 import { LqipModernAdapter } from "../adapters/lqip-modern.ts";
 import { RawPixelsAdapter } from "../adapters/raw-pixels.ts";
 import { ThumbHashAdapter } from "../adapters/thumbhash.ts";
 import { UnpicAdapter } from "../adapters/unpic.ts";
 import type { FormatAdapter } from "../types.ts";
-import { prepareVersionBinaries } from "../version-builds.ts";
 
-/**
- * Byte length of each shipped ChromaHash tier code (no-alpha), per spec §3.5.
- * The codes are ordered by quality: 0 is the 21-byte compact tier, 1 the
- * 32-byte default, 2..=4 the higher tiers.
- *
- * Keyed by tier code rather than positional, so indexing it with a tier can
- * never silently return a different tier's budget.
- */
+/** Bytes in an opaque hash, by tier code (spec §3.5). */
 export const TIER_BYTES: ReadonlyMap<number, number> = new Map([
   [0, 21],
   [1, 32],
   [2, 108],
-  [3, 411],
-  [4, 1623],
 ]);
 
-/** The 32-byte default tier's code (spec §2.5). Never write the literal 0. */
+/** The default tier (spec §2.5). */
 export const DEFAULT_TIER = 1;
 
 /** Every shipped tier code, smallest first — the order reports present them in. */
-export const ALL_TIERS: readonly number[] = [0, 1, 2, 3, 4];
+export const ALL_TIERS: readonly number[] = [0, 1, 2];
 
 /**
  * Smallest budget each codec can actually hit at these dimensions, measured on
@@ -45,23 +35,13 @@ export const CODEC_FLOOR_BYTES: ReadonlyMap<string, number> = new Map([
   ["avif", 470],
 ]);
 
-/**
- * Display label for a ChromaHash tier column. Tier *code*, not byte budget:
- * the codes are ordered by quality, so `t0`..`t4` reads left-to-right as the
- * quality ladder. The byte count still appears as data — in each preview's
- * caption and the stats tables' avgSize column.
- */
+/** The name of a tier's column. */
 export function chromaHashLabel(tier: number): string {
   return `ChromaHash t${tier}`;
 }
 
-/**
- * Canonical equal-byte anchors for the R-D comparison: every shipped ChromaHash
- * tier size in bytes. Codec baselines target these budgets so every family is
- * judged at the same byte cost. The 21 B compact anchor is where ThumbHash
- * actually sits, so leaving it out hid the one budget the two formats share.
- */
-export const RD_ANCHORS: readonly number[] = [21, 32, 108, 411, 1623];
+/** Sizes the codecs are compared at: those of the ChromaHash tiers. */
+export const RD_ANCHORS: readonly number[] = [21, 32, 108];
 
 /**
  * Grace factor for the equal-budget anchor table: a family's variant counts as
@@ -77,19 +57,6 @@ export interface RdVariant {
   family: string;
   adapter: FormatAdapter;
 }
-
-/** ChromaHash quality tiers swept (the whole point of the comparison). */
-const CHROMAHASH_TIERS: readonly number[] = ALL_TIERS;
-
-/**
- * The predecessor format, plotted as a single point at the 32 B anchor. v1's
- * default tier is byte-for-byte the v0.6 footprint, so this is the one genuinely
- * equal-budget comparison on the chart — and the only way to read what the v1
- * redesign cost or bought at the size both formats share. Its own family (and
- * so its own marker) rather than a point on the tier curve: it is a different
- * format generation, not a tier of this one.
- */
-const CHROMAHASH_V06 = "v0.6";
 
 /** BlurHash component sweeps (NxN); 4x4 is the standard-report default. */
 const BLURHASH_COMPONENTS: readonly number[] = [1, 2, 3, 4, 6, 8];
@@ -108,34 +75,11 @@ const BASELINE_CODECS: readonly ThumbCodec[] = ["webp", "jpeg", "avif", "jxl"];
 export function buildRdLineup(): RdVariant[] {
   const variants: RdVariant[] = [];
 
-  for (const tier of CHROMAHASH_TIERS) {
+  for (const tier of ALL_TIERS) {
     variants.push({
       family: "ChromaHash",
-      adapter: new ChromaHashAdapter({
-        name: `ChromaHash t${tier}`,
-        tier,
-        capToSource: true,
-      }),
+      adapter: new ChromaHashAdapter(chromaHashLabel(tier), tier),
     });
-  }
-
-  const [v06] = prepareVersionBinaries([CHROMAHASH_V06]);
-  if (v06) {
-    variants.push({
-      family: "ChromaHash v0.6",
-      adapter: new ChromaHashAdapter({
-        name: "ChromaHash v0.6",
-        binaryPath: v06.binaryPath,
-        // The tag's decode shim always decodes uncapped. At tier-0 sizes the
-        // natural 32 px render is already below the encoder-input cap, so this
-        // frames v0.6 identically to a capped tier-0 decode either way.
-        capToSource: false,
-      }),
-    });
-  } else {
-    console.warn(
-      "ChromaHash v0.6 baseline skipped: the v0.6.0 tag build failed (see above).",
-    );
   }
   variants.push({ family: "ThumbHash", adapter: new ThumbHashAdapter() });
   for (const c of BLURHASH_COMPONENTS) {

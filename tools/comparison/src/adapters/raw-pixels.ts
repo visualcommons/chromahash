@@ -1,8 +1,8 @@
 import sharp from "sharp";
-import type { FormatAdapter, FormatResult, ImageInput } from "../types.ts";
 import { rgbaToDataUri } from "../image-loader.ts";
 import { computeAllMetrics, flattenOverBackdrop } from "../metrics.ts";
 import { BudgetUnrepresentableError } from "../rd/byte-target.ts";
+import type { FormatAdapter, FormatResult, ImageInput } from "../types.ts";
 
 /** RGB565 packs each pixel into two bytes (5 red, 6 green, 5 blue bits). */
 const BYTES_PER_PIXEL = 2;
