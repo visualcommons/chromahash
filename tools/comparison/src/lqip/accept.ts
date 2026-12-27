@@ -12,10 +12,9 @@ import { decodeViaRust, encodeViaRust } from "../adapters/chromahash.ts";
 import { loadImage } from "../image-loader.ts";
 import { type Defects, defects } from "./defects.ts";
 import {
-  EVERYDAY_LIST,
   type EverydayImage,
   everydayFile,
-  fetchImages,
+  everydayImages,
 } from "./everyday.ts";
 import type { Raster } from "./metrics.ts";
 
@@ -103,9 +102,7 @@ async function main([step, what, out]: string[]): Promise<void> {
     (what === "tune" || what === "sealed") &&
     out
   ) {
-    const all = JSON.parse(readFileSync(EVERYDAY_LIST, "utf8"));
-    const images = (all as EverydayImage[]).filter((d) => d.split === what);
-    await fetchImages(images);
+    const images = await everydayImages(what);
     const scores: PictureScores[] = [];
     for (const d of images) scores.push(await scorePicture(d));
     writeFileSync(

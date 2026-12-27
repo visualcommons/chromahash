@@ -12,6 +12,8 @@ arms {
   new { name = "tier 2"; tier = 2 }
 }
 
+rivals { "webp"; "avif"; "jpeg" }
+
 corpora {
   new { split = Corpora.everydayPhotoTune; role = "tune" }
   new { split = Corpora.everydayGraphicTune; role = "tune" }
@@ -49,6 +51,12 @@ metrics {
     measures =
       "Spread of L* on a 16 px grid relative to the original's. Reported: below 0.3 the result is nearly blank."
   }
+  new {
+    name = "blurred ΔE00"
+    better = "lower"
+    measures =
+      "Mean CIEDE2000 after both pictures are averaged down to 32 px, against the best WebP, AVIF or JPEG file of no more bytes. Reported: tier 2 only, because no such file is as small as the others."
+  }
 }
 
 criteria {
@@ -69,6 +77,8 @@ criteria {
   }
 }
 
-statistics { method = "none: every single picture must pass" }
+/// For the comparison with other formats. The criteria use none: every single
+/// picture must pass.
+statistics {}
 
 command = "mise run experiment everyday"

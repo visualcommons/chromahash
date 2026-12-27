@@ -173,6 +173,15 @@ export async function fetchImages(images: EverydayImage[]): Promise<void> {
   }
 }
 
+/** One half of the committed list, downloaded and checked. */
+export async function everydayImages(
+  split: EverydayImage["split"],
+): Promise<EverydayImage[]> {
+  const images = read(EVERYDAY_LIST).filter((d) => d.split === split);
+  await fetchImages(images);
+  return images;
+}
+
 if (process.argv[1] === import.meta.filename) {
   const [, , step, file] = process.argv;
   if (step === "draw" && file) {
