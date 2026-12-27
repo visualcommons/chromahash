@@ -10,7 +10,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -322,8 +322,13 @@ async function main(): Promise<void> {
     .slice(0, values["max-images"] ? Number(values["max-images"]) : undefined)
     .filter((_, i) => i % shards === shard);
 
-  const results: ImageScores[] = [];
+  // Saved after every picture, so an interrupted run carries on from there.
+  const results: ImageScores[] = existsSync(values.out)
+    ? (JSON.parse(readFileSync(values.out, "utf8")) as ImageScores[])
+    : [];
+  const done = new Set(results.map((r) => r.image));
   for (const { file, name } of files) {
+    if (done.has(name)) continue;
     const started = Date.now();
     const image = await loadImage(file);
     // Judged opaque, over white, like every format that has no alpha.
@@ -346,7 +351,9 @@ async function main(): Promise<void> {
       }),
     );
     console.error(`${name} ${((Date.now() - started) / 1000).toFixed(1)} s`);
-    writeFileSync(values.out, `${JSON.stringify(results)}\n`);
+    // Renamed into place, so a kill mid-write cannot leave half a file.
+    writeFileSync(`${values.out}.part`, `${JSON.stringify(results)}\n`);
+    renameSync(`${values.out}.part`, values.out);
   }
 }
 
