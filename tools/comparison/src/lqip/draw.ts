@@ -42,7 +42,11 @@ const MAX_PAGES = 4;
 /** Seconds between requests. */
 const GAP = 3;
 
-/** Commons categories the photographs come from, ten from each. */
+/**
+ * Commons categories the photographs come from, ten from each. "churches"
+ * replaced "streets" during the draw, before any encoder ran: that category
+ * holds only nine images that pass with one per author.
+ */
 const PHOTO_TOPICS = [
   "people",
   "flowers",
@@ -50,7 +54,7 @@ const PHOTO_TOPICS = [
   "beaches",
   "mountains",
   "food",
-  "streets",
+  "churches",
   "buildings",
   "signs",
   "automobiles",
