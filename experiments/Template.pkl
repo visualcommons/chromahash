@@ -100,7 +100,7 @@ class ResultFile {
   path: String(!isBlank)
 
   /// The file's own contents, read by the record that names it.
-  file: Resource
+  hidden file: Resource
 
   /// SHA-256 of the file.
   sha256: String(matches(Regex("[0-9a-f]{64}")), this == file.text.sha256)

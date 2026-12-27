@@ -18,6 +18,7 @@ dotnet = "9"
 "cargo:cargo-fuzz" = "0.13.2" # coverage-guided fuzzing (mise run fuzz:rust / fuzz:c; needs a nightly toolchain)
 "aqua:cli/cli" = "2.93.0"   # gh — used by the Android publishing bootstrap tasks
 "aqua:jdx/hk" = "1.56.1"    # git hook manager; config in hk.pkl, install with `hk install`
+"aqua:apple/pkl" = "0.33.2" # evaluates the experiment records in experiments/
 
 [settings]
 experimental = true
@@ -834,6 +835,18 @@ run = "node tools/comparison/dist/verify-experiments.js"
 description = "Regenerate the three Commons corpus attribution files from their pin tables (--check: fail if stale), or --probe the pinned sources"
 depends = ["build:compare"]
 run = "node tools/comparison/dist/corpus-licenses.js"
+
+# Experiment records are Apple Pkl, one per directory in experiments/. Evaluating
+# one checks its types, its required fields and the digest of every result file.
+[tasks.experiments]
+description = "Check every experiment record and list its status"
+run = "tools/ci/check-experiments.sh"
+
+[tasks.experiment]
+description = "Run one experiment: mise run experiment <name>"
+depends = ["build:compare"]
+usage = 'arg "<name>" help="A directory in experiments/"'
+run = "experiments/${usage_name?}/run.sh"
 
 # Read a sweep's per-image scores against the covariates natural-images.ts
 # records per image -- mean L*, mean chroma C*, Laplacian detail energy (mean

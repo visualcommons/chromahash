@@ -284,12 +284,12 @@ async function tuningFiles(
 
 /** The sealed images, once the experiment's record is past changing. */
 async function sealedFiles(corpus: CorpusSet): Promise<ImageFile[]> {
-  const record = JSON.parse(
-    execFileSync("pkl", ["eval", "-f", "json", RECORD], { encoding: "utf8" }),
-  ) as { status: string };
-  if (record.status !== "frozen") {
+  const status = execFileSync("pkl", ["eval", "-x", "status", RECORD], {
+    encoding: "utf8",
+  }).trim();
+  if (status !== "frozen" && status !== "decided") {
     throw new Error(
-      `sealed4 may be read only while ${RECORD} is frozen; it is ${record.status}`,
+      `sealed4 may be read only once ${RECORD} is frozen; it is ${status}`,
     );
   }
   return (await sealedImages())

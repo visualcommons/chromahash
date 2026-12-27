@@ -80,6 +80,17 @@ const GRAPHIC_KINDS: Record<string, string[]> = {
   "logo or comic": ["PNG logos", "Comic strips", "Comics"],
 };
 
+/**
+ * Files filed under a graphic category that do not belong there, found by
+ * looking at the drawn pictures before any encoder ran. The next file in the
+ * seeded order takes each one's place.
+ */
+const NOT_GRAPHICS: Record<string, string> = {
+  "File:Ilustracja spadowa.jpg": "a photograph of a beach",
+  "File:Voyage d'aventure.jpg": "a photograph of a map held in a car",
+  "File:PVeff(rev170324).png": "a later revision of a chart already drawn",
+};
+
 /** An admitted image, and later a chosen one. */
 export interface DrawnImage {
   content: "photo" | "graphic";
@@ -117,6 +128,8 @@ function refusal(
     return "a strip narrower than 1:8";
   }
   if (content === "graphic" && f.model !== null) return "a photograph";
+  const misfiled = NOT_GRAPHICS[f.title];
+  if (content === "graphic" && misfiled !== undefined) return misfiled;
   if (content === "photo" && f.mime !== "image/jpeg") return "not a photograph";
   return null;
 }
