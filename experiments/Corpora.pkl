@@ -43,3 +43,31 @@ graphicSealed4: Split = new {
   access = "spent"
   images = 72
 }
+
+/// Ordinary photo libraries rather than photographs picked for their quality:
+/// 14 kinds of photograph and 6 of graphic, 16 pictures of each, drawn by
+/// `tools/comparison/src/lqip/everyday.ts` and dealt alternately into halves.
+everydayPhotoTune: Split = new {
+  name = "everyday/photo/tune"
+  content = "photo"
+  access = "tuning"
+  images = 112
+}
+everydayGraphicTune: Split = new {
+  name = "everyday/graphic/tune"
+  content = "graphic"
+  access = "tuning"
+  images = 48
+}
+everydayPhotoSealed: Split = new {
+  name = "everyday/photo/sealed"
+  content = "photo"
+  access = "sealed"
+  images = 112
+}
+everydayGraphicSealed: Split = new {
+  name = "everyday/graphic/sealed"
+  content = "graphic"
+  access = "sealed"
+  images = 48
+}
