@@ -4,7 +4,7 @@ import "../Corpora.pkl"
 
 question = "Do the 411-byte and 1623-byte tiers earn their place in a placeholder format?"
 
-status = "frozen"
+status = "decided"
 
 arms {
   new { name = "tier 2"; tier = 2; control = true }
@@ -68,3 +68,41 @@ criteria {
 }
 
 command = "mise run experiment large-tiers"
+
+results {
+  new {
+    path = "photo.json"
+    file = read("photo.json")
+    sha256 = "3d457e3c64191ac8d5b1e14afa2eec27e4e84b6156d1520ed8242dd339756ab0"
+  }
+  new {
+    path = "graphic.json"
+    file = read("graphic.json")
+    sha256 = "b866a3acb5ad262a3d7c64a025117df5de94bdcd221307b5ae94a70adb13d2cd"
+  }
+}
+
+verdicts {
+  ["tier 2"] {
+    passed = false
+    because =
+      "A control, not decided on. It beats WebP on photographs but is worse than WebP on graphics at 16 and 32 px."
+  }
+  ["tier 3"] {
+    passed = false
+    because =
+      "No better than WebP on photographs at 32 px and worse at 16 px, with more false structure than the margin allows; worse than WebP on graphics at every size."
+  }
+  ["tier 3, no coder"] {
+    passed = false
+    because = "Worse than WebP on photographs and on graphics at every size."
+  }
+  ["tier 4"] {
+    passed = false
+    because =
+      "Worse than AVIF on photographs and on graphics at every size, with more false structure than the margin allows on photographs."
+  }
+}
+
+conclusion =
+  "Neither large tier meets the criteria. No single picture decides any answer. The TypeScript decode time was not needed: both tiers had already failed on colour. A WebP file of about 108 bytes is also the better placeholder for graphics, so tier 2's advantage may be claimed for photographs only."

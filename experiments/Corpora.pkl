@@ -31,7 +31,7 @@ graphicTune: Split = new {
 photoSealed4: Split = new {
   name = "photo/sealed4"
   content = "photo"
-  access = "sealed"
+  access = "spent"
   images = 72
 }
 
@@ -40,6 +40,6 @@ photoSealed4: Split = new {
 graphicSealed4: Split = new {
   name = "graphic/sealed4"
   content = "graphic"
-  access = "sealed"
+  access = "spent"
   images = 72
 }
