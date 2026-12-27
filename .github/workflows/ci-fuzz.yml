@@ -85,7 +85,9 @@ jobs:
       # builds for x86_64-unknown-linux-musl, which has no std installed and
       # cannot take the address sanitizer. Pin the toolchain's own host.
       - name: Resolve host triple
-        run: echo "FUZZ_HOST=$(rustc +nightly -vV | sed -n 's/^host: //p')" >> "$GITHUB_ENV"
+        # A block scalar: the `: ` in the sed script is not valid in a plain one.
+        run: |
+          echo "FUZZ_HOST=$(rustc +nightly -vV | sed -n 's/^host: //p')" >> "$GITHUB_ENV"
 
       - name: Build
         run: cargo +nightly fuzz build --target "$FUZZ_HOST" --fuzz-dir ${{ matrix.dir }} ${{ matrix.target }}
