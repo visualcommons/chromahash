@@ -4,7 +4,7 @@ import "../Corpora.pkl"
 
 question = "Do the 411-byte and 1623-byte tiers earn their place in a placeholder format?"
 
-status = "draft"
+status = "frozen"
 
 arms {
   new { name = "tier 2"; tier = 2; control = true }
