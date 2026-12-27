@@ -5,10 +5,11 @@
  * judged at its natural size, and a codec picks the size and quality that suit
  * each picture among the files that fit the tier's bytes.
  *
- *   node dist/lqip/score.js --corpus photo|graphic --split tune[,tune2]
+ *   node dist/lqip/score.js --corpus photo|graphic --split tune[,tune2]|sealed4
  *                           --shard I/N --out FILE [--max-images N]
  */
 
+import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -19,8 +20,14 @@ import {
   decodeViaRust,
   encodeViaRust,
 } from "../adapters/chromahash.ts";
-import { type CorpusSplit, inCorpus, inSplit } from "../corpus.ts";
+import {
+  type CorpusSet,
+  type CorpusSplit,
+  inCorpus,
+  inSplit,
+} from "../corpus.ts";
 import { loadImage } from "../image-loader.ts";
+import { localFile, sealedImages } from "./draw.ts";
 import {
   type Raster,
   blurredDeltaE,
@@ -29,6 +36,10 @@ import {
   shrink,
 } from "./metrics.ts";
 
+const RECORD = path.resolve(
+  import.meta.dirname,
+  "../../../../experiments/large-tiers/Experiment.pkl",
+);
 const FIXTURES = path.resolve(import.meta.dirname, "../../fixtures");
 
 /** Grids the blurred colour difference is read on. */
@@ -246,6 +257,46 @@ export async function scoreImage(
   return { image, scores, fixedSize, ideal };
 }
 
+interface ImageFile {
+  file: string;
+  name: string;
+}
+
+async function tuningFiles(
+  corpus: CorpusSet,
+  splits: string[],
+): Promise<ImageFile[]> {
+  if (splits.some((s) => s !== "tune" && s !== "tune2")) {
+    throw new Error("--split takes tune, tune2 or sealed4");
+  }
+  return (await fs.readdir(FIXTURES, { recursive: true }))
+    .filter((f) => /\.(png|jpg|jpeg)$/.test(f) && !f.startsWith("sealed"))
+    .map((f) => ({
+      file: path.join(FIXTURES, f),
+      name: path.basename(f).replace(/\.[^.]+$/, ""),
+    }))
+    .filter(
+      ({ name }) =>
+        inCorpus(name, corpus) &&
+        splits.some((s) => inSplit(name, s as CorpusSplit)),
+    );
+}
+
+/** The sealed images, once the experiment's record is past changing. */
+async function sealedFiles(corpus: CorpusSet): Promise<ImageFile[]> {
+  const record = JSON.parse(
+    execFileSync("pkl", ["eval", "-f", "json", RECORD], { encoding: "utf8" }),
+  ) as { status: string };
+  if (record.status !== "frozen") {
+    throw new Error(
+      `sealed4 may be read only while ${RECORD} is frozen; it is ${record.status}`,
+    );
+  }
+  return (await sealedImages())
+    .filter((d) => d.content === corpus)
+    .map((d) => ({ file: localFile(d), name: `${d.kind}/${d.title}` }));
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
@@ -261,19 +312,12 @@ async function main(): Promise<void> {
   if (corpus !== "photo" && corpus !== "graphic") {
     throw new Error(`--corpus ${corpus}: expected photo or graphic`);
   }
-  const splits = values.split.split(",") as CorpusSplit[];
-  if (splits.some((s) => s !== "tune" && s !== "tune2")) {
-    throw new Error("only the tuning splits are open to this tool");
-  }
   const [shard = 0, shards = 1] = values.shard.split("/").map(Number);
-
-  const files = (await fs.readdir(FIXTURES, { recursive: true }))
-    .filter((f) => /\.(png|jpg|jpeg)$/.test(f))
-    .map((f) => ({ file: f, name: path.basename(f).replace(/\.[^.]+$/, "") }))
-    .filter(
-      ({ name }) =>
-        inCorpus(name, corpus) && splits.some((s) => inSplit(name, s)),
-    )
+  const listed =
+    values.split === "sealed4"
+      ? await sealedFiles(corpus)
+      : await tuningFiles(corpus, values.split.split(","));
+  const files = listed
     .sort((a, b) => (a.name < b.name ? -1 : 1))
     .slice(0, values["max-images"] ? Number(values["max-images"]) : undefined)
     .filter((_, i) => i % shards === shard);
@@ -281,7 +325,7 @@ async function main(): Promise<void> {
   const results: ImageScores[] = [];
   for (const { file, name } of files) {
     const started = Date.now();
-    const image = await loadImage(path.join(FIXTURES, file));
+    const image = await loadImage(file);
     // Judged opaque, over white, like every format that has no alpha.
     const flat = await sharp(image.referenceRgba, {
       raw: {

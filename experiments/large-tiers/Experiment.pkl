@@ -23,6 +23,8 @@ corpora {
   new { split = Corpora.photoTune; role = "tune" }
   new { split = Corpora.photoTune2; role = "tune" }
   new { split = Corpora.graphicTune; role = "tune" }
+  new { split = Corpora.photoSealed4; role = "gate" }
+  new { split = Corpora.graphicSealed4; role = "gate" }
 }
 
 metrics {
@@ -37,6 +39,31 @@ metrics {
     better = "lower"
     measures =
       "RMS distance, in 8-bit levels, by which the decode leaves the range of levels the original holds nearby: halos and ripples. A blur scores zero."
+  }
+}
+
+criteria {
+  new {
+    rule =
+      "At a 32 px long edge, blurred ΔE00 is lower than the best WebP, AVIF or JPEG file of no more bytes, with a 95% interval that excludes zero; and at 16 and 64 px it is not higher with an interval that excludes zero."
+    because =
+      "A placeholder conveys colour and layout. If an ordinary thumbnail of the same size does that as well, the format adds nothing at that size."
+  }
+  new {
+    rule =
+      "The 95% interval of the difference in false structure from that same file does not lie wholly above one 8-bit level."
+    because =
+      "False detail is worse than blur. One level is the smallest step an 8-bit display can show, so a smaller difference cannot matter."
+  }
+  new {
+    rule = "The pure TypeScript decoder renders the natural size in at most 16 ms on a desktop CPU."
+    because =
+      "A placeholder that costs more than one frame defeats its purpose. An estimate within three times the limit on a contended machine is unresolved, not a failure."
+  }
+  new {
+    rule =
+      "No criterion above changes its answer when any single picture is left out; if one does, that criterion is unresolved."
+    because = "A decision about the format should not rest on one picture."
   }
 }
 

@@ -502,7 +502,7 @@ export async function measureFile(bytes: Buffer): Promise<Covariates> {
 
 // ─── Commons ────────────────────────────────────────────────────────────────
 
-const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
+export const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
 const CANDIDATE_DIR = path.resolve(import.meta.dirname, "../output/candidates");
 
 /**
@@ -1703,7 +1703,7 @@ function compactJson(value: unknown, depth = 0): string {
   return `{\n${entries.map(([k, v]) => `${inner}${JSON.stringify(k)}: ${compactJson(v, depth + 1)}`).join(",\n")}\n${pad}}`;
 }
 
-export async function commonsSearch(
+async function commonsSearch(
   query: string,
 ): Promise<{ totalhits: number; titles: string[] }> {
   const params = new URLSearchParams({

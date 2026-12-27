@@ -22,6 +22,7 @@ fixtures/alpha/*.png
 fixtures/alpha/*.jpg
 fixtures/graphic/*.png
 fixtures/graphic/*.jpg
+fixtures/sealed4/
 
 # Per-version git worktrees + their build artifacts (mise run compare:versions).
 .versions/

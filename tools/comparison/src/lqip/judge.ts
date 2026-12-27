@@ -17,6 +17,9 @@ export interface Comparison {
   interval: [number, number];
 }
 
+/** One 8-bit level: a smaller difference in false structure cannot be shown. */
+export const MARGIN = 1;
+
 export interface ArmReport {
   arm: string;
   rival: string;
@@ -28,7 +31,7 @@ export interface ArmReport {
   falseStructure: Comparison;
   /** Better colour and layout at 32 px, and no worse at 16 or 64 px. */
   winsOnColour: boolean;
-  /** No more false structure than the rival. */
+  /** False structure not shown to exceed the rival's by {@link MARGIN}. */
   staysClean: boolean;
   /** Pictures whose removal alone turns either answer. */
   decidedBy: string[];
@@ -67,7 +70,7 @@ function answers(pairs: readonly Pair[]) {
     blurred,
     falseStructure,
     winsOnColour,
-    staysClean: falseStructure.interval[0] <= 0,
+    staysClean: falseStructure.interval[0] <= MARGIN,
   };
 }
 

@@ -6,90 +6,74 @@
  * are ranked by how much hard edge they hold and taken equally from each third.
  *
  *   node dist/lqip/draw.js facts OUT.json    ask Commons; downloads no image
- *   node dist/lqip/draw.js choose OUT.json   measure thumbnails, record picks
+ *   node dist/lqip/draw.js choose OUT.json   fetch, measure and record picks
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { ALPHA_IMAGES } from "../alpha-images.ts";
 import {
+  COMMONS_API,
   type CommonsFacts,
   GENERATED,
   UNFREE,
   admit,
   commonsFacts,
-  commonsSearch,
   pinnedCommonsTitle,
 } from "../corpus-covariates.ts";
 import { USER_AGENT } from "../corpus-pin.ts";
 import { GRAPHIC_IMAGES } from "../graphic-images.ts";
-import { upright } from "../image-loader.ts";
+import { loadImage } from "../image-loader.ts";
 import { CURATED_IMAGES } from "../natural-images.ts";
 import { hardEdgeShare } from "./hard-edges.ts";
+
+const IMAGE_DIR = path.resolve(import.meta.dirname, "../../fixtures/sealed4");
 
 const SEED = "large-tiers";
 const PER_GRAPHIC_KIND = 12;
 const PER_PHOTO_THIRD = 24;
 /** Photographs measured per topic, so the thirds are cut from 120. */
 const MEASURED_PER_TOPIC = 10;
-const THUMB_WIDTH = 500;
-/** Seconds between image requests. */
-const GAP = 4;
+/** One of the sizes Wikimedia asks clients to use; the reference is 512 px. */
+const THUMB_WIDTH = 960;
+/** Pages of 500 titles read from one category. */
+const MAX_PAGES = 4;
+/** Seconds between requests. */
+const GAP = 3;
 
-/** Small enough to fetch politely, large enough to fill the 512 px reference. */
-const LIMITS = "filesize:<8000 filew:>1000";
+/** Commons categories the photographs come from, ten from each. */
+const PHOTO_TOPICS = [
+  "people",
+  "flowers",
+  "fog",
+  "beaches",
+  "mountains",
+  "food",
+  "streets",
+  "buildings",
+  "signs",
+  "automobiles",
+  "ships",
+  "snow",
+];
 
-const photo = (topic: string) =>
-  `incategory:"Quality images" filemime:image/jpeg ${LIMITS} ${topic}`;
-const graphic = (terms: string) => `filemime:image/png ${LIMITS} ${terms}`;
-
-const PHOTO_TOPICS: Record<string, string[]> = {
-  portrait: [photo("portrait")],
-  animal: [photo("bird OR mammal")],
-  flower: [photo("flower macro")],
-  fog: [photo("fog OR mist")],
-  beach: [photo("beach OR sea")],
-  mountain: [photo("mountain")],
-  food: [photo("food")],
-  street: [photo("street")],
-  facade: [photo("facade")],
-  sign: [photo("sign OR lettering")],
-  vehicle: [photo("train OR car")],
-  interior: [photo("interior")],
-};
-
+/** Commons categories each kind of graphic comes from, in equal parts. */
 const GRAPHIC_KINDS: Record<string, string[]> = {
   screenshot: [
-    graphic('screenshot "free software"'),
-    graphic("screenshot website"),
-    graphic('screenshot "user interface"'),
+    "Screenshots of free software",
+    "Screenshots of websites",
+    "Screenshots of web browsers",
   ],
-  text: [
-    graphic('"font sample"'),
-    graphic('"typeface specimen"'),
-    graphic("infographic"),
-  ],
-  chart: [
-    graphic('"bar chart"'),
-    graphic('"line graph"'),
-    graphic('"pie chart"'),
-  ],
-  map: [
-    graphic('"location map"'),
-    graphic('"topographic map"'),
-    graphic('"election results" map'),
-  ],
+  text: ["Information graphics", "Typography", "Alphabets"],
+  chart: ["Line charts", "Bar charts", "Pie charts"],
+  map: ["OpenStreetMap maps", "Topographic maps", "Road maps"],
   "line art": [
-    graphic('"line art"'),
-    graphic('"line drawing"'),
-    graphic('"circuit diagram"'),
+    "Line drawings",
+    "Electronic circuit diagrams",
+    "Coloring pages",
   ],
-  "logo or comic": [
-    graphic("logo"),
-    graphic('"comic strip"'),
-    graphic("webcomic"),
-  ],
+  "logo or comic": ["PNG logos", "Comic strips", "Comics"],
 };
 
 /** An admitted image, and later a chosen one. */
@@ -104,7 +88,9 @@ export interface DrawnImage {
   licence: string;
   width: number;
   height: number;
-  /** Photographs: hard-edge share of the 500 px thumbnail. */
+  /** SHA-256 of the 960 px version that is scored. */
+  sha256?: string;
+  /** Photographs: hard-edge share of the 512 px reference. */
   hardEdge?: number;
   third?: "smooth" | "medium" | "sharp";
 }
@@ -122,36 +108,75 @@ function refusal(
   if (f.author === "") return "no author recorded";
   if (UNFREE.test(words)) return "deletion or unfree category";
   if (GENERATED.test(words)) return "machine-generated";
-  if (Math.max(f.width, f.height) < 1000) return "too small";
+  if (f.width <= THUMB_WIDTH) return "too small";
   if (Math.max(f.width, f.height) > 8 * Math.min(f.width, f.height)) {
     return "a strip narrower than 1:8";
   }
   if (content === "graphic" && f.model !== null) return "a photograph";
+  if (content === "photo" && f.mime !== "image/jpeg") return "not a photograph";
   return null;
 }
 
-/** Admitted images of one kind, taken from its queries in turn. */
+/** Ask the Commons API, waiting exactly as long as it asks when throttled. */
+async function api(params: Record<string, string>): Promise<unknown> {
+  const query = new URLSearchParams({
+    action: "query",
+    format: "json",
+    ...params,
+  });
+  const body = JSON.parse(
+    (await politeFetch(`${COMMONS_API}?${query}`)).toString(),
+  ) as {
+    error?: { info: string };
+  };
+  if (body.error) throw new Error(`Commons: ${body.error.info}`);
+  await sleep(GAP);
+  return body;
+}
+
+/** The files directly in a category, up to {@link MAX_PAGES} pages. */
+async function categoryFiles(category: string): Promise<string[]> {
+  const titles: string[] = [];
+  let from: Record<string, string> = {};
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const body = (await api({
+      list: "categorymembers",
+      cmtitle: `Category:${category}`,
+      cmtype: "file",
+      cmlimit: "500",
+      ...from,
+    })) as {
+      continue?: { cmcontinue: string };
+      query: { categorymembers: { title: string }[] };
+    };
+    titles.push(...body.query.categorymembers.map((m) => m.title));
+    if (!body.continue) break;
+    from = { cmcontinue: body.continue.cmcontinue };
+  }
+  return titles;
+}
+
+/** Admitted images of one kind, taken from its categories in turn. */
 async function pool(
   content: DrawnImage["content"],
   kind: string,
-  queries: readonly string[],
+  categories: readonly string[],
   want: number,
   seen: { titles: Set<string>; authors: Set<string> },
 ): Promise<DrawnImage[]> {
   const lists: string[][] = [];
-  for (const query of queries) {
-    const { titles } = await commonsSearch(query);
+  for (const category of categories) {
+    const titles = await categoryFiles(category);
     lists.push(titles.sort((a, b) => (order(a) < order(b) ? -1 : 1)));
-    await sleep(1);
   }
   const taken: DrawnImage[] = [];
-  const quota = Math.ceil(want / queries.length);
+  const quota = Math.ceil(want / categories.length);
   for (const titles of lists) {
     let left = Math.min(quota, want - taken.length);
     for (let i = 0; i < titles.length && left > 0; i += 20) {
       const batch = titles.slice(i, i + 20);
       const facts = await commonsFacts(batch);
-      await sleep(1);
+      await sleep(GAP);
       for (const title of batch) {
         if (left === 0) break;
         const admitted = admit(facts.get(title));
@@ -201,31 +226,36 @@ async function facts(out: string): Promise<void> {
     seen.authors.add(d.author);
   }
   const save = () => writeFileSync(out, `${JSON.stringify(drawn, null, 2)}\n`);
-  for (const [kind, queries] of Object.entries(GRAPHIC_KINDS)) {
+  const kinds = [
+    ...Object.entries(GRAPHIC_KINDS).map(([kind, categories]) => ({
+      content: "graphic" as const,
+      kind,
+      categories,
+      want: PER_GRAPHIC_KIND,
+    })),
+    ...PHOTO_TOPICS.map((topic) => ({
+      content: "photo" as const,
+      kind: topic,
+      categories: [`Quality images of ${topic}`],
+      want: MEASURED_PER_TOPIC,
+    })),
+  ];
+  for (const { content, kind, categories, want } of kinds) {
     if (drawn.some((d) => d.kind === kind)) continue;
-    drawn.push(
-      ...(await pool("graphic", kind, queries, PER_GRAPHIC_KIND, seen)),
-    );
+    drawn.push(...(await pool(content, kind, categories, want, seen)));
     save();
     console.log(`${kind}: ${drawn.length} so far`);
   }
-  for (const [topic, queries] of Object.entries(PHOTO_TOPICS)) {
-    if (drawn.some((d) => d.kind === topic)) continue;
-    drawn.push(
-      ...(await pool("photo", topic, queries, MEASURED_PER_TOPIC, seen)),
-    );
-    save();
-    console.log(`${topic}: ${drawn.length} so far`);
-  }
 }
 
-function thumbnailUrl(url: string): string {
+/** Where Wikimedia serves the {@link THUMB_WIDTH} px version of a file. */
+export function thumbnailUrl(url: string): string {
   const name = path.posix.basename(url);
   const base = url.replace("/commons/", "/commons/thumb/");
   return `${base}/${THUMB_WIDTH}px-${name}`;
 }
 
-/** Fetch one image, waiting exactly as long as the host asks. */
+/** Fetch one URL, waiting exactly as long as the host asks. */
 export async function politeFetch(url: string): Promise<Buffer> {
   for (let attempt = 0; attempt < 4; attempt++) {
     const response = await fetch(url, {
@@ -243,23 +273,54 @@ export async function politeFetch(url: string): Promise<Buffer> {
   throw new Error(`still refused after waiting: ${url}`);
 }
 
+/** The committed list of sealed images. */
+export const SEALED_LIST = path.resolve(
+  import.meta.dirname,
+  "../../fixtures/sealed4.json",
+);
+
+/** Fetch any sealed image that is missing, and check every one. */
+export async function sealedImages(): Promise<DrawnImage[]> {
+  const images = JSON.parse(readFileSync(SEALED_LIST, "utf8")) as DrawnImage[];
+  mkdirSync(IMAGE_DIR, { recursive: true });
+  for (const d of images) {
+    const local = localFile(d);
+    if (!existsSync(local)) {
+      writeFileSync(local, await politeFetch(thumbnailUrl(d.url)));
+      await sleep(GAP);
+    }
+    const got = createHash("sha256").update(readFileSync(local)).digest("hex");
+    if (got !== d.sha256) {
+      throw new Error(`${local}: SHA-256 ${got}, expected ${d.sha256}`);
+    }
+  }
+  return images;
+}
+
+/** The local copy of a drawn image, named by the original's SHA-1. */
+export function localFile(d: DrawnImage): string {
+  return path.join(IMAGE_DIR, `${d.sha1}${path.extname(d.url).toLowerCase()}`);
+}
+
 async function choose(file: string): Promise<void> {
   const drawn = JSON.parse(readFileSync(file, "utf8")) as DrawnImage[];
-  const photos = drawn.filter((d) => d.content === "photo");
-  for (const p of photos) {
-    if (p.hardEdge !== undefined) continue;
-    const { data, info } = await upright(await politeFetch(thumbnailUrl(p.url)))
-      .ensureAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    p.hardEdge = hardEdgeShare({
-      rgba: new Uint8Array(data),
-      width: info.width,
-      height: info.height,
+  mkdirSync(IMAGE_DIR, { recursive: true });
+  for (const d of drawn) {
+    const local = localFile(d);
+    if (!existsSync(local)) {
+      writeFileSync(local, await politeFetch(thumbnailUrl(d.url)));
+      await sleep(GAP);
+    }
+    d.sha256 = createHash("sha256").update(readFileSync(local)).digest("hex");
+    if (d.content !== "photo") continue;
+    const image = await loadImage(local);
+    d.hardEdge = hardEdgeShare({
+      rgba: image.referenceRgba,
+      width: image.referenceWidth,
+      height: image.referenceHeight,
     });
-    writeFileSync(file, `${JSON.stringify(drawn, null, 2)}\n`);
-    await sleep(GAP);
   }
+  const photos = drawn.filter((d) => d.content === "photo");
   const ranked = [...photos].sort(
     (a, b) => (a.hardEdge ?? 0) - (b.hardEdge ?? 0),
   );

@@ -49,7 +49,11 @@ test("a tie does not win", () => {
 });
 
 test("more false structure than the codec is caught", () => {
-  assert.equal(judge(corpus([-1, -1, -1], 1), "tier 3").staysClean, false);
+  assert.equal(judge(corpus([-1, -1, -1], 2), "tier 3").staysClean, false);
+});
+
+test("less than one 8-bit level of false structure is forgiven", () => {
+  assert.equal(judge(corpus([-1, -1, -1], 0.5), "tier 3").staysClean, true);
 });
 
 test("an answer that rests on one picture names it", () => {
