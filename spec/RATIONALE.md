@@ -105,7 +105,8 @@ encoder decodes its own attempt, finds colours that are nowhere near in the
 picture, and corrects for them. The pictures that need it pay a little
 sharpness, the others almost none, and decoders stay simple.
 *Tried:* a stronger taper alone, which blurred more for less; correcting all of
-the error in colour too, which brought ripples back.
+the error in colour too, which brought ripples back. Also making the decode give
+off exactly as much light as the picture, which turned dark backgrounds grey.
 
 ## Codes
 
