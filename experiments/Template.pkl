@@ -1,0 +1,112 @@
+/// The record of one experiment.
+///
+/// Each experiment is a directory holding an `Experiment.pkl` that amends this
+/// module, beside the machine-written files it names. The record is the only
+/// place its metadata is written: tools read it, and nothing restates it.
+@ModuleInfo { minPklVersion = "0.33.0" }
+module chromahash.Experiment
+
+import "Corpora.pkl"
+
+/// - `draft`: still being designed; tuning data only.
+/// - `frozen`: arms and criteria are fixed, so sealed data may be read once.
+/// - `decided`: the result is in and the criteria have been applied.
+/// - `abandoned`: stopped without a decision; [conclusion] says why.
+typealias Status = "draft" | "frozen" | "decided" | "abandoned"
+
+/// The question, in one sentence.
+question: String(endsWith("?"))
+
+status: Status((this == "decided" || this == "abandoned").implies(conclusion != null))
+
+/// What is compared.
+arms: Listing<Arm>(isDistinctBy((it) -> it.name), status == "draft" || !isEmpty)
+
+/// What each arm is judged against. Empty when arms are judged on their own.
+rivals: Listing<String>(isDistinct)
+
+/// The images, by role.
+corpora: Listing<Corpus>
+
+/// What is measured.
+metrics: Listing<Metric>(isDistinctBy((it) -> it.name), status == "draft" || !isEmpty)
+
+/// Conditions an arm must meet, all of them, on every gating corpus.
+criteria: Listing<Criterion>(status == "draft" || !isEmpty)
+
+/// How uncertainty is computed.
+statistics: Statistics
+
+/// The command that produces [results], run from the repository root.
+command: String(!isBlank)
+
+/// Machine-written scores. Every file is checked against its digest.
+results: Listing<ResultFile>(status != "decided" || !isEmpty)
+
+/// The outcome per arm, required once decided.
+verdicts: Mapping<String, Verdict>(
+  every((name, _) -> arms.toList().any((a) -> a.name == name)),
+  status != "decided" || length == arms.length,
+)
+
+/// What was concluded and why, in a few sentences. Required once the experiment ends.
+conclusion: String(!isBlank)?
+
+class Arm {
+  name: String(!isBlank)
+
+  /// The tier code it encodes at.
+  tier: Int(isBetween(0, 4))
+
+  /// Encoder settings that differ from the shipped ones.
+  settings: Mapping<String, String>
+
+  /// Whether the arm is a control: scored and reported, but not decided on.
+  control: Boolean = false
+}
+
+class Corpus {
+  split: Corpora.Split
+
+  /// - `tune`: read while designing the experiment.
+  /// - `gate`: every criterion must hold on it.
+  /// - `report`: shown, and decides nothing.
+  role: "tune" | "gate" | "report"
+}
+
+class Metric {
+  name: String(!isBlank)
+  better: "lower" | "higher"
+  measures: String(!isBlank)
+}
+
+class Criterion {
+  /// The rule, stated so that it can only be true or false.
+  rule: String(!isBlank)
+
+  /// Why this rule suits the format's goal.
+  because: String(!isBlank)
+}
+
+class Statistics {
+  interval: Float(isBetween(0.5, 0.999)) = 0.95
+  method: String = "paired bootstrap of the mean"
+  resamples: Int(this >= 1000) = 10000
+  seed: Int = 42
+}
+
+class ResultFile {
+  /// The file's path, relative to this module.
+  path: String(!isBlank)
+
+  /// The file's own contents, read by the record that names it.
+  hidden file: Resource
+
+  /// SHA-256 of the file.
+  sha256: String(matches(Regex("[0-9a-f]{64}")), this == file.text.sha256)
+}
+
+class Verdict {
+  passed: Boolean
+  because: String(!isBlank)
+}

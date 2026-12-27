@@ -1,0 +1,108 @@
+amends "../Template.pkl"
+
+import "../Corpora.pkl"
+
+question = "Do the 411-byte and 1623-byte tiers earn their place in a placeholder format?"
+
+status = "decided"
+
+arms {
+  new { name = "tier 2"; tier = 2; control = true }
+  new { name = "tier 3"; tier = 3 }
+  new {
+    name = "tier 3, no coder"
+    tier = 3
+    settings { ["ac_coder"] = "0"; ["l1_up"] = "26:5"; ["c_up"] = "9:4" }
+  }
+  new { name = "tier 4"; tier = 4 }
+}
+
+rivals { "webp"; "avif"; "jpeg" }
+
+corpora {
+  new { split = Corpora.photoTune; role = "tune" }
+  new { split = Corpora.photoTune2; role = "tune" }
+  new { split = Corpora.graphicTune; role = "tune" }
+  new { split = Corpora.photoSealed4; role = "gate" }
+  new { split = Corpora.graphicSealed4; role = "gate" }
+}
+
+metrics {
+  new {
+    name = "blurred ΔE00"
+    better = "lower"
+    measures =
+      "Mean CIEDE2000 after both pictures are averaged down to a 16, 32 or 64 px long edge: colour and layout, without detail."
+  }
+  new {
+    name = "false structure"
+    better = "lower"
+    measures =
+      "RMS distance, in 8-bit levels, by which the decode leaves the range of levels the original holds nearby: halos and ripples. A blur scores zero."
+  }
+}
+
+criteria {
+  new {
+    rule =
+      "At a 32 px long edge, blurred ΔE00 is lower than the best WebP, AVIF or JPEG file of no more bytes, with a 95% interval that excludes zero; and at 16 and 64 px it is not higher with an interval that excludes zero."
+    because =
+      "A placeholder conveys colour and layout. If an ordinary thumbnail of the same size does that as well, the format adds nothing at that size."
+  }
+  new {
+    rule =
+      "The 95% interval of the difference in false structure from that same file does not lie wholly above one 8-bit level."
+    because =
+      "False detail is worse than blur. One level is the smallest step an 8-bit display can show, so a smaller difference cannot matter."
+  }
+  new {
+    rule = "The pure TypeScript decoder renders the natural size in at most 16 ms on a desktop CPU."
+    because =
+      "A placeholder that costs more than one frame defeats its purpose. An estimate within three times the limit on a contended machine is unresolved, not a failure."
+  }
+  new {
+    rule =
+      "No criterion above changes its answer when any single picture is left out; if one does, that criterion is unresolved."
+    because = "A decision about the format should not rest on one picture."
+  }
+}
+
+command = "mise run experiment large-tiers"
+
+results {
+  new {
+    path = "photo.json"
+    file = read("photo.json")
+    sha256 = "3d457e3c64191ac8d5b1e14afa2eec27e4e84b6156d1520ed8242dd339756ab0"
+  }
+  new {
+    path = "graphic.json"
+    file = read("graphic.json")
+    sha256 = "b866a3acb5ad262a3d7c64a025117df5de94bdcd221307b5ae94a70adb13d2cd"
+  }
+}
+
+verdicts {
+  ["tier 2"] {
+    passed = false
+    because =
+      "A control, not decided on. It beats WebP on photographs but is worse than WebP on graphics at 16 and 32 px."
+  }
+  ["tier 3"] {
+    passed = false
+    because =
+      "No better than WebP on photographs at 32 px and worse at 16 px, with more false structure than the margin allows; worse than WebP on graphics at every size."
+  }
+  ["tier 3, no coder"] {
+    passed = false
+    because = "Worse than WebP on photographs and on graphics at every size."
+  }
+  ["tier 4"] {
+    passed = false
+    because =
+      "Worse than AVIF on photographs and on graphics at every size, with more false structure than the margin allows on photographs."
+  }
+}
+
+conclusion =
+  "Neither large tier meets the criteria. No single picture decides any answer. The TypeScript decode time was not needed: both tiers had already failed on colour. A WebP file of about 108 bytes is also the better placeholder for graphics, so tier 2's advantage may be claimed for photographs only."

@@ -39,6 +39,16 @@ jobs:
       - uses: actions/checkout@v4
       - run: ./tools/ci/check-versions.sh
 
+  experiments:
+    name: Experiment records
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+        with:
+          install_args: aqua:apple/pkl
+      - run: ./tools/ci/check-experiments.sh
+
   spec:
     name: Spec derivations and golden vectors
     runs-on: ubuntu-latest

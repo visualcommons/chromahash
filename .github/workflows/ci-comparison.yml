@@ -250,15 +250,30 @@ jobs:
       # digests a fresh download would be; the key is those pin files. Without
       # this every run re-downloaded the whole corpus from third-party hosts —
       # which is both slow and the thing that breaks when one of them is down.
-      - name: Cache the pinned corpus
-        uses: actions/cache@v4
+      # Restored and saved in separate steps so that a fetch the host throttled
+      # half-way still keeps what arrived, and re-running the job finishes it.
+      - name: Restore the pinned corpus
+        id: corpus
+        uses: actions/cache/restore@v4
         with:
           path: |
             tools/comparison/fixtures/natural
             tools/comparison/fixtures/holdout
-            tools/comparison/fixtures/alpha
-            tools/comparison/fixtures/graphic
-          key: corpus-${{ hashFiles('tools/comparison/src/natural-images.ts', 'tools/comparison/src/holdout-images.ts', 'tools/comparison/src/alpha-images.ts', 'tools/comparison/src/graphic-images.ts') }}
+          key: corpus-${{ hashFiles('tools/comparison/src/natural-images.ts', 'tools/comparison/src/holdout-images.ts') }}
+          restore-keys: corpus-part-
+
+      - name: Fetch what is missing from the corpus
+        id: fetch
+        run: node tools/comparison/dist/fetch-corpus.js
+
+      - name: Keep the corpus, or as much of it as arrived
+        if: always() && steps.corpus.outputs.cache-hit != 'true' && steps.fetch.outcome != 'skipped'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            tools/comparison/fixtures/natural
+            tools/comparison/fixtures/holdout
+          key: ${{ steps.fetch.outcome == 'success' && steps.corpus.outputs.cache-primary-key || format('corpus-part-{0}-{1}', github.run_id, github.run_attempt) }}
 
       # Metric results are keyed on the content of both buffers plus the iqa-cli
       # version, so a stale entry cannot be served for changed pixels. Restoring

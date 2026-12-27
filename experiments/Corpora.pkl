@@ -1,0 +1,45 @@
+/// Every image split an experiment may name.
+///
+/// The images are pinned by URL and SHA-256 in `tools/comparison`; this module
+/// says what each split is for and whether it may still be read freely.
+@ModuleInfo { minPklVersion = "0.33.0" }
+module chromahash.Corpora
+
+class Split {
+  name: String(!isBlank)
+  content: "photo" | "graphic" | "alpha" | "synthetic"
+
+  /// - `tuning`: read freely while designing.
+  /// - `sealed`: read once, by one frozen experiment.
+  /// - `spent`: was sealed and has been read.
+  access: "tuning" | "sealed" | "spent"
+
+  images: Int(isPositive)
+}
+
+photoTune: Split = new { name = "photo/tune"; content = "photo"; access = "tuning"; images = 31 }
+photoTune2: Split = new { name = "photo/tune2"; content = "photo"; access = "tuning"; images = 32 }
+graphicTune: Split = new {
+  name = "graphic/tune"
+  content = "graphic"
+  access = "tuning"
+  images = 16
+}
+
+/// Drawn by `tools/comparison/src/lqip/draw.ts`: 24 each from the smoothest,
+/// middle and sharpest third of 120 photographs, ranked by hard-edge share.
+photoSealed4: Split = new {
+  name = "photo/sealed4"
+  content = "photo"
+  access = "spent"
+  images = 72
+}
+
+/// Drawn by the same tool: 12 each of screenshots, text, charts, maps, line
+/// art, and logos or comics.
+graphicSealed4: Split = new {
+  name = "graphic/sealed4"
+  content = "graphic"
+  access = "spent"
+  images = 72
+}

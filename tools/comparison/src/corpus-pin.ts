@@ -52,6 +52,9 @@ export class CorpusPinError extends Error {
   }
 }
 
+/** No source could supply a fixture: worth trying again later. */
+export class CorpusFetchError extends CorpusPinError {}
+
 /**
  * Load one pinned fixture: reuse the cache when its digest matches, otherwise
  * fetch and verify before writing. Throws on a fetch failure or a digest
@@ -63,21 +66,20 @@ export class CorpusPinError extends Error {
  * User-Agent sent with every fixture fetch.
  *
  * Wikimedia — where the alpha and graphics corpora live — returns 429 to
- * clients that do not identify themselves, and its policy requires a
- * descriptive agent with a contact URL. Node's `fetch` sends none by default,
- * which is how a corpus fetch fails on a machine that has never seen it fail.
+ * clients that do not identify themselves, and its policy asks for a contact
+ * URL. Node's `fetch` sends no agent by default. The repository is public and
+ * the agent names nobody who runs it.
  */
-const USER_AGENT =
-  "chromahash-comparison/0.7 (https://github.com/visualcommons/chromahash) node-fetch";
+export const USER_AGENT =
+  "chromahash-comparison/0.8 (https://github.com/visualcommons/chromahash) node-fetch";
 
 /** Retry schedule, in milliseconds, for a throttled or transiently failing host. */
 const RETRY_DELAYS_MS = [1_000, 3_000, 8_000, 20_000];
 
 /**
- * Cap on a server-supplied `Retry-After`. Wikimedia may legally answer a 429
- * with `Retry-After: 3600`, and fixtures are fetched serially — honouring that
- * literally would stall a 24-image corpus for a day. Past this the run should
- * fail and be retried later rather than appear to hang.
+ * The longest server-supplied `Retry-After` worth waiting out. Asked to stay
+ * away longer, the run fails at once and says so: retrying sooner than asked
+ * keeps a throttled client throttled, and waiting would look like a hang.
  */
 const MAX_RETRY_AFTER_MS = 60_000;
 
@@ -134,14 +136,17 @@ async function fetchWithRetry(url: string): Promise<Buffer> {
     const delay = RETRY_DELAYS_MS[attempt];
     if (delay === undefined || !isRetryable(response.status)) break;
 
-    // A server-supplied Retry-After wins over the schedule when it is longer,
-    // but only up to MAX_RETRY_AFTER_MS.
+    // A server-supplied Retry-After wins over the schedule when it is longer.
     const after = Number.parseInt(
       response.headers.get("retry-after") ?? "",
       10,
     );
+    if (after * 1000 > MAX_RETRY_AFTER_MS) {
+      lastError += ` (asked to retry after ${after} s)`;
+      break;
+    }
     const waitMs = Number.isFinite(after)
-      ? Math.min(Math.max(delay, after * 1000), MAX_RETRY_AFTER_MS)
+      ? Math.max(delay, after * 1000)
       : delay;
     console.warn(
       `  ${lastError} fetching ${url} — retrying in ${Math.round(waitMs / 1000)}s`,
@@ -202,7 +207,7 @@ async function fetchFromAny(
       }
     }
   }
-  throw new CorpusPinError(
+  throw new CorpusFetchError(
     [
       `corpus fixture ${label} could not be fetched from any of its ${urls.length} source(s):`,
       ...failures,
@@ -286,4 +291,22 @@ export async function ensurePinnedFixture(
 
   await fs.writeFile(filePath, body);
   return true;
+}
+
+/** Fetch one URL, waiting exactly as long as the host asks. */
+export async function politeFetch(url: string): Promise<Buffer> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const response = await fetch(url, {
+      headers: { "User-Agent": USER_AGENT },
+    });
+    const body = Buffer.from(await response.arrayBuffer());
+    if (response.ok) return body;
+    if (response.status !== 429 && response.status < 500) {
+      throw new Error(`HTTP ${response.status} for ${url}`);
+    }
+    const wait = Number(response.headers.get("retry-after")) || 60;
+    console.log(`HTTP ${response.status}: waiting ${wait} s as asked`);
+    await new Promise((resolve) => setTimeout(resolve, (wait + 5) * 1000));
+  }
+  throw new Error(`still refused after waiting: ${url}`);
 }
