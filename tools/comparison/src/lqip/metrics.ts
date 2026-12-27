@@ -108,6 +108,24 @@ export function display(src: Raster, width: number, height: number): Raster {
   return { rgba, width, height };
 }
 
+/** Remember what is derived from a raster: one reference meets many decodes. */
+function perRaster<K, V>(derive: (r: Raster, key: K) => V) {
+  const known = new WeakMap<Raster, Map<K, V>>();
+  return (r: Raster, key: K): V => {
+    let values = known.get(r);
+    if (!values) {
+      values = new Map();
+      known.set(r, values);
+    }
+    let value = values.get(key);
+    if (value === undefined) {
+      value = derive(r, key);
+      values.set(key, value);
+    }
+    return value;
+  };
+}
+
 function sameSize(a: Raster, b: Raster): void {
   if (a.width !== b.width || a.height !== b.height) {
     throw new Error(
@@ -116,6 +134,16 @@ function sameSize(a: Raster, b: Raster): void {
   }
 }
 
+/** A raster averaged down to a long edge, in CIELAB. */
+function labGrid(r: Raster, longEdge: number): Lab[] {
+  const { rgba } = shrink(r, longEdge);
+  return Array.from({ length: rgba.length / 4 }, (_, i) =>
+    srgbToLab(rgba[i * 4] ?? 0, rgba[i * 4 + 1] ?? 0, rgba[i * 4 + 2] ?? 0),
+  );
+}
+
+const referenceLab = perRaster(labGrid);
+
 /** Mean CIEDE2000 after both pictures are averaged down to `longEdge`. */
 export function blurredDeltaE(
   reference: Raster,
@@ -123,20 +151,11 @@ export function blurredDeltaE(
   longEdge: number,
 ): number {
   sameSize(reference, displayed);
-  const a = shrink(reference, longEdge);
-  const b = shrink(displayed, longEdge);
-  const lab = (r: Raster, i: number): Lab => {
-    const [L, A, B] = srgbToLab(
-      r.rgba[i] ?? 0,
-      r.rgba[i + 1] ?? 0,
-      r.rgba[i + 2] ?? 0,
-    );
-    return [L, A, B];
-  };
+  const a = referenceLab(reference, longEdge);
+  const b = labGrid(displayed, longEdge);
   let sum = 0;
-  for (let i = 0; i < a.rgba.length; i += 4)
-    sum += ciede2000(lab(a, i), lab(b, i));
-  return sum / (a.rgba.length / 4);
+  for (const [i, lab] of a.entries()) sum += ciede2000(lab, b[i] as Lab);
+  return sum / a.length;
 }
 
 /** Long edge of the grid {@link falseStructure} is measured on. */
@@ -180,6 +199,38 @@ function slidingRange(
   return [extreme(1), extreme(-1)];
 }
 
+/** Lowest and highest level near each cell, for one channel of a raster. */
+function nearbyLevels(
+  r: Raster,
+  channel: number,
+): [Float64Array, Float64Array] {
+  const { rgba, width: w, height: h } = shrink(r, STRUCTURE_EDGE);
+  const lo = new Float64Array(w * h);
+  const hi = new Float64Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const row = Float64Array.from(
+      { length: w },
+      (_, x) => rgba[(y * w + x) * 4 + channel] ?? 0,
+    );
+    const [a, b] = slidingRange(row, STRUCTURE_REACH);
+    lo.set(a, y * w);
+    hi.set(b, y * w);
+  }
+  for (let x = 0; x < w; x++) {
+    const column = (plane: Float64Array) =>
+      Float64Array.from({ length: h }, (_, y) => plane[y * w + x] ?? 0);
+    const [a] = slidingRange(column(lo), STRUCTURE_REACH);
+    const [, b] = slidingRange(column(hi), STRUCTURE_REACH);
+    for (let y = 0; y < h; y++) {
+      lo[y * w + x] = a[y] ?? 0;
+      hi[y * w + x] = b[y] ?? 0;
+    }
+  }
+  return [lo, hi];
+}
+
+const referenceLevels = perRaster(nearbyLevels);
+
 /**
  * How far the displayed decode leaves the range of levels the reference holds
  * nearby: RMS over pixels and channels, in 8-bit levels.
@@ -195,37 +246,15 @@ function slidingRange(
  */
 export function falseStructure(reference: Raster, displayed: Raster): number {
   sameSize(reference, displayed);
-  const ref = shrink(reference, STRUCTURE_EDGE);
-  const dec = shrink(displayed, STRUCTURE_EDGE);
-  const { width: w, height: h } = ref;
+  const dec = shrink(displayed, STRUCTURE_EDGE).rgba;
   let sum = 0;
   for (let c = 0; c < 3; c++) {
-    const lo = new Float64Array(w * h);
-    const hi = new Float64Array(w * h);
-    for (let y = 0; y < h; y++) {
-      const row = Float64Array.from(
-        { length: w },
-        (_, x) => ref.rgba[(y * w + x) * 4 + c] ?? 0,
-      );
-      const [a, b] = slidingRange(row, STRUCTURE_REACH);
-      lo.set(a, y * w);
-      hi.set(b, y * w);
-    }
-    for (let x = 0; x < w; x++) {
-      const [a] = slidingRange(
-        Float64Array.from({ length: h }, (_, y) => lo[y * w + x] ?? 0),
-        STRUCTURE_REACH,
-      );
-      const [, b] = slidingRange(
-        Float64Array.from({ length: h }, (_, y) => hi[y * w + x] ?? 0),
-        STRUCTURE_REACH,
-      );
-      for (let y = 0; y < h; y++) {
-        const v = dec.rgba[(y * w + x) * 4 + c] ?? 0;
-        const over = Math.max(0, v - (b[y] ?? 0), (a[y] ?? 0) - v);
-        sum += over * over;
-      }
+    const [lo, hi] = referenceLevels(reference, c);
+    for (let i = 0; i < lo.length; i++) {
+      const v = dec[i * 4 + c] ?? 0;
+      const over = Math.max(0, v - (hi[i] ?? 0), (lo[i] ?? 0) - v);
+      sum += over * over;
     }
   }
-  return Math.sqrt(sum / (w * h * 3));
+  return Math.sqrt(sum / ((dec.length / 4) * 3));
 }

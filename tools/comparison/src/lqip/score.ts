@@ -66,11 +66,22 @@ export interface ImageScores {
   ideal: Record<string, number[]>;
 }
 
+/** A codec's file, before the costlier score only a winner needs. */
+interface Candidate {
+  decoded: Raster;
+  bytes: number;
+  blurred: number[];
+}
+
+function blurredScores(reference: Raster, shown: Raster): number[] {
+  return BLUR_EDGES.map((e) => blurredDeltaE(reference, shown, e));
+}
+
 function score(reference: Raster, decoded: Raster, bytes: number): Scores {
   const shown = display(decoded, reference.width, reference.height);
   return {
     bytes,
-    blurred: BLUR_EDGES.map((e) => blurredDeltaE(reference, shown, e)),
+    blurred: blurredScores(reference, shown),
     falseStructure: falseStructure(reference, shown),
   };
 }
@@ -102,7 +113,7 @@ function chromahash(reference: Raster, tier: number, tune: string): Scores {
 /** Every file one codec makes of a picture, encoded and scored once each. */
 class CodecFiles {
   private readonly files = new Map<string, Promise<Buffer>>();
-  private readonly scored = new Map<string, Promise<Scores>>();
+  private readonly scored = new Map<string, Promise<Candidate>>();
 
   constructor(
     private readonly reference: Raster,
@@ -145,7 +156,7 @@ class CodecFiles {
     return lo;
   }
 
-  private judge(edge: number, quality: number): Promise<Scores> {
+  private judge(edge: number, quality: number): Promise<Candidate> {
     const key = `${edge}:${quality}`;
     let result = this.scored.get(key);
     if (!result) {
@@ -159,7 +170,12 @@ class CodecFiles {
           width: info.width,
           height: info.height,
         };
-        return score(this.reference, decoded, file.length);
+        const { width, height } = this.reference;
+        const blurred = blurredScores(
+          this.reference,
+          display(decoded, width, height),
+        );
+        return { decoded, bytes: file.length, blurred };
       });
       this.scored.set(key, result);
     }
@@ -168,15 +184,15 @@ class CodecFiles {
 
   /** The file within `budget` with the lowest mean blurred difference. */
   async best(budget: number): Promise<Scores | null> {
-    let best: Scores | null = null;
-    const total = (s: Scores) => s.blurred.reduce((a, b) => a + b, 0);
+    let best: Candidate | null = null;
+    const total = (c: Candidate) => c.blurred.reduce((a, b) => a + b, 0);
     for (const edge of this.thumbs.keys()) {
       const quality = await this.largestFit(edge, budget);
       if (quality === null) continue;
-      const s = await this.judge(edge, quality);
-      if (best === null || total(s) < total(best)) best = s;
+      const c = await this.judge(edge, quality);
+      if (best === null || total(c) < total(best)) best = c;
     }
-    return best;
+    return best && score(this.reference, best.decoded, best.bytes);
   }
 }
 
@@ -204,7 +220,10 @@ export async function scoreImage(
     }
   }
   const ideal: ImageScores["ideal"] = {};
-  for (const [edge, t] of thumbs) ideal[edge] = score(reference, t, 0).blurred;
+  for (const [edge, t] of thumbs) {
+    const shown = display(t, reference.width, reference.height);
+    ideal[edge] = blurredScores(reference, shown);
+  }
   return { image, scores, ideal };
 }
 
