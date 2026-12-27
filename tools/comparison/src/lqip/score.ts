@@ -62,6 +62,11 @@ export interface ImageScores {
   image: string;
   /** Scores by contender: an arm's name, or `<codec> <= <tier's name>`. */
   scores: Record<string, Scores | null>;
+  /**
+   * Blurred scores of each codec at every size that fits, by contender and
+   * long edge: what a pipeline gets that fixes one size for all pictures.
+   */
+  fixedSize: Record<string, Record<string, number[]>>;
   /** Blurred scores of a lossless thumbnail, by long edge. */
   ideal: Record<string, number[]>;
 }
@@ -182,17 +187,27 @@ class CodecFiles {
     return result;
   }
 
-  /** The file within `budget` with the lowest mean blurred difference. */
-  async best(budget: number): Promise<Scores | null> {
+  /**
+   * The file within `budget` with the lowest mean blurred difference, and the
+   * blurred scores of the best file at each size.
+   */
+  async best(
+    budget: number,
+  ): Promise<{ best: Scores | null; bySize: Record<string, number[]> }> {
     let best: Candidate | null = null;
+    const bySize: Record<string, number[]> = {};
     const total = (c: Candidate) => c.blurred.reduce((a, b) => a + b, 0);
     for (const edge of this.thumbs.keys()) {
       const quality = await this.largestFit(edge, budget);
       if (quality === null) continue;
       const c = await this.judge(edge, quality);
+      bySize[edge] = c.blurred;
       if (best === null || total(c) < total(best)) best = c;
     }
-    return best && score(this.reference, best.decoded, best.bytes);
+    return {
+      best: best && score(this.reference, best.decoded, best.bytes),
+      bySize,
+    };
   }
 }
 
@@ -211,12 +226,16 @@ export async function scoreImage(
       shrink(reference, e),
     ]),
   );
+  const fixedSize: ImageScores["fixedSize"] = {};
   for (const codec of CODECS) {
     const files = new CodecFiles(reference, codec, thumbs);
     for (const arm of ARMS) {
       if (arm.tune !== "") continue;
       const budget = scores[arm.name]?.bytes ?? 0;
-      scores[`${codec} <= ${arm.name}`] = await files.best(budget);
+      const contender = `${codec} <= ${arm.name}`;
+      const { best, bySize } = await files.best(budget);
+      scores[contender] = best;
+      fixedSize[contender] = bySize;
     }
   }
   const ideal: ImageScores["ideal"] = {};
@@ -224,7 +243,7 @@ export async function scoreImage(
     const shown = display(t, reference.width, reference.height);
     ideal[edge] = blurredScores(reference, shown);
   }
-  return { image, scores, ideal };
+  return { image, scores, fixedSize, ideal };
 }
 
 async function main(): Promise<void> {

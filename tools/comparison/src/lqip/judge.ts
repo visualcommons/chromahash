@@ -32,6 +32,8 @@ export interface ArmReport {
   staysClean: boolean;
   /** Pictures whose removal alone turns either answer. */
   decidedBy: string[];
+  /** The 32 px comparison if the rival must use one size for every picture. */
+  fixed: { edge: number; at32: Comparison } | null;
   /** Long edge of the lossless thumbnail that is as good at 64 px. */
   equivalentEdge: number;
 }
@@ -91,6 +93,28 @@ function equivalentEdge(
   return edges.at(-1) ?? 0;
 }
 
+function againstFixedSize(
+  corpus: readonly ImageScores[],
+  arm: string,
+  rival: string,
+): ArmReport["fixed"] {
+  const at32 = BLUR_EDGES.indexOf(32);
+  const sizes = Object.keys(corpus[0]?.fixedSize[rival] ?? {})
+    .map((edge) => ({
+      edge: Number(edge),
+      scores: corpus.map((s) => s.fixedSize[rival]?.[edge]?.[at32]),
+    }))
+    .filter((s) => s.scores.every((x) => x !== undefined))
+    .map((s) => ({ edge: s.edge, scores: s.scores as number[] }))
+    .sort((a, b) => mean(a.scores) - mean(b.scores));
+  const best = sizes[0];
+  if (!best) return null;
+  const at32Difference = corpus.map(
+    (s, i) => (s.scores[arm]?.blurred[at32] ?? 0) - (best.scores[i] ?? 0),
+  );
+  return { edge: best.edge, at32: compare(at32Difference) };
+}
+
 export function judge(corpus: readonly ImageScores[], arm: string): ArmReport {
   const tier = arm.split(",")[0] ?? arm;
   const rivals = Object.keys(corpus[0]?.scores ?? {}).filter((k) =>
@@ -135,6 +159,7 @@ export function judge(corpus: readonly ImageScores[], arm: string): ArmReport {
     rivalBytes: mean(pairs.map((p) => p.rival.bytes)),
     ...all,
     decidedBy,
+    fixed: againstFixedSize(corpus, arm, rival),
     equivalentEdge: equivalentEdge(
       corpus,
       mean(pairs.map((p) => p.arm.blurred[at64] ?? 0)),
@@ -168,6 +193,11 @@ if (process.argv[1] === import.meta.filename) {
       console.log(
         `  false structure ${show(r.falseStructure)}  ${r.staysClean ? "clean" : "MORE THAN RIVAL"}`,
       );
+      if (r.fixed) {
+        console.log(
+          `  colour at 32 px if every rival is ${r.fixed.edge} px: ${show(r.fixed.at32)}`,
+        );
+      }
       console.log(
         `  as good as a lossless ${r.equivalentEdge.toFixed(0)} px thumbnail; decided by one picture: ${r.decidedBy.length === 0 ? "no" : r.decidedBy.join(", ")}`,
       );

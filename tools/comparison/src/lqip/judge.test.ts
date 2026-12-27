@@ -23,6 +23,9 @@ function corpus(
         "webp <= tier 3": { bytes: 400, blurred: [3, 3, 3], falseStructure: 2 },
         "jpeg <= tier 3": { bytes: 400, blurred: [9, 9, 9], falseStructure: 0 },
       },
+      fixedSize: {
+        "webp <= tier 3": { 16: [3, 5, 5], 32: [3, 4, 5] },
+      },
       ideal: { 8: [0, 0, 5], 16: [0, 0, 3], 32: [0, 0, 1] },
     };
   });
@@ -60,6 +63,12 @@ test("a codec that cannot fit every picture is not the rival", () => {
   const first = pictures[0] as ImageScores;
   first.scores["webp <= tier 3"] = null;
   assert.equal(judge(pictures, "tier 3").rival, "jpeg <= tier 3");
+});
+
+test("a codec held to one size gets the size that suits the corpus", () => {
+  const r = judge(corpus([0.5, 0.5, 0.5], 0), "tier 3");
+  assert.equal(r.fixed?.edge, 32);
+  assert.ok(Math.abs((r.fixed?.at32.mean ?? 0) + 0.5) < 0.05);
 });
 
 test("the equivalent thumbnail is read between the sizes measured", () => {
