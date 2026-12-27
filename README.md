@@ -51,10 +51,10 @@ of an image, to show while the real one loads.
   behind every package, and all of them are tested against the same vectors.
 
 **How good is it?** At 108 bytes it is closer in colour to the original than a
-WebP file of that size on photographs, and further on graphics such as
-screenshots and charts. The
-[experiment](experiments/large-tiers/Experiment.pkl) has the method and the
-scores. For more than about 110 bytes, use a small WebP or AVIF.
+WebP file of that size on photographs. On graphics such as screenshots and
+charts it was further, when [measured](experiments/large-tiers/Experiment.pkl)
+with an earlier encoder; the [everyday](experiments/everyday/Experiment.pkl)
+experiment measures the current one. For more than about 110 bytes, use a small WebP or AVIF.
 
 ## Documentation
 
