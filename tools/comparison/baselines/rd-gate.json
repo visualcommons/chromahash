@@ -6,43 +6,43 @@
     {
       "label": "chroma-the-old-monochrome",
       "bytes": 32,
-      "ciede2000": 8.996802373274656
+      "ciede2000": 8.82208421290804
     },
     {
       "label": "natural-andrew-jackson-state",
       "bytes": 32,
-      "ciede2000": 13.285259391540748
+      "ciede2000": 13.17641947672278
     },
     {
       "label": "natural-dish-meatloaf-served",
       "bytes": 32,
-      "ciede2000": 14.22846157186252
+      "ciede2000": 13.728112550270467
     },
     {
       "label": "natural-fishing-the-coast",
       "bytes": 32,
-      "ciede2000": 3.5449224552783187
+      "ciede2000": 3.8963475375486247
     },
     {
       "label": "natural-hard-rock-cafe",
       "bytes": 32,
-      "ciede2000": 12.047640757948082
+      "ciede2000": 12.158022198877987
     },
     {
       "label": "natural-landschaftsschutzgebiet-volkspark-rehberge",
       "bytes": 32,
-      "ciede2000": 10.49975559801947
+      "ciede2000": 10.486231996960734
     },
     {
       "label": "night-bas-lica-notre",
       "bytes": 32,
-      "ciede2000": 12.9592606403314
+      "ciede2000": 13.374893068402335
     },
     {
       "label": "portrait-african-woman-rusinga",
       "bytes": 32,
-      "ciede2000": 13.174716841198153
+      "ciede2000": 13.337169675744224
     }
   ],
-  "meanCiede2000": 11.092102453681667
+  "meanCiede2000": 11.122410089679398
 }

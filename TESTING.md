@@ -10,7 +10,6 @@
 | After any change | `mise run test` |
 | Before pushing | `mise run verify`, which runs every check, build and test |
 | After changing the encoder | `mise run rd:gate` |
-| After changing SIMD code | `mise run test:simd:diff`, `test:simd:emulated` |
 | After changing the core | `mise run mutants:rust:diff` |
 | After changing the parser or the C API | `mise run fuzz:rust`, `fuzz:c` (needs nightly) |
 | To measure speed, on a quiet machine | `mise run benchmark:session` |
@@ -48,20 +47,13 @@ don't check its pixels.
 | Unit tests | `rust/src` | A wrong step: rounding, packing, selection, colour |
 | Golden vectors | every language | Any change to a hash or a pixel |
 | Property tests | `rust/tests/properties.rs` | Broken promises on random input, such as a hash that validates but does not decode |
-| SIMD differential tests | `rust/src/simd/mod.rs` | A vector path that differs from the scalar one |
+| Golden vectors on 64-bit Arm and WebAssembly | `ci-rust.yml` | Arithmetic that rounds differently on another machine |
 | Fuzzing | `rust/fuzz`, `bindings/c/fuzz` | Panics and out-of-bounds reads on hostile input |
 | Mutation tests | `rust/src` | Code the tests run but do not check |
 | Quality gate | `tools/comparison` | An encoder change that makes pictures worse |
 
 Outputs are compared exactly. Where a property test needs a tolerance, it is a
 measured worst case. If one fails, find out what moved it before widening it.
-
-### SIMD
-
-`mise run test` covers the scalar path and the one this machine selects.
-`test:simd:diff` tests each path by name. It fails, rather than skips, on a
-machine that can't run one, so it is a separate task. `test:simd:emulated` runs
-the others under QEMU and wasmtime.
 
 ### Mutation tests
 
@@ -108,8 +100,7 @@ and `verify` and changed-line mutation tests before a push. To skip the last:
 `HK_SKIP_STEPS=mutants-rust git push`.
 
 Each workflow in `.github/workflows/` runs when the files it depends on change.
-`ci-repo.yml` always runs. Only CI covers Swift and the machine-specific SIMD
-paths.
+`ci-repo.yml` always runs. Only CI covers Swift, 64-bit Arm and WebAssembly machines.
 
 ## File sizes
 

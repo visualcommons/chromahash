@@ -44,4 +44,4 @@ jobs:
         working-directory: go
         env:
           CGO_ENABLED: "1"
-        run: go test ./...
+        run: go test -count=1 ./... # the vectors are outside the module, so a cached pass can be stale

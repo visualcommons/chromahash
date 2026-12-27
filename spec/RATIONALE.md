@@ -86,16 +86,26 @@ puts diagonal detail later and vertical detail slightly earlier, a small gain
 found by measurement (archive §11.5). It uses only integers, so every language
 sorts the same way.
 
-**Encode from the full-size picture.** The transform is itself a clean low-pass
-filter, so no resampling method needs standardising. Shrinking first is much
-faster but cost quality, most of all in dark photographs (archive §13.11).
+**Average light, down to the size a hash decodes to.** The eye averages light
+when detail is too small to see, so the encoder does too, before converting to
+OKLAB. Averaging OKLAB values instead, as earlier versions did, made contrasty
+pictures too dark. It is also much faster, since all later work is on a small
+grid.
+*This reverses an earlier result.* Shrinking first used to cost quality (archive
+§13.11), but that was judged at full size, where detail no hash can hold decides
+the score.
 
 **Drop what a render can't show.** Frequencies above a small render's limit are
 left out, which stops very thin pictures and small caps from aliasing.
 
-**No smoothing at decode.** A taper removes false detail but loses real detail
-with it (archive §12). *This is being looked at again*, because ripples on flat
-areas are now treated as a failure rather than a cost.
+**The encoder removes false detail, not the decoder.** A few frequencies can't
+draw a sharp edge without ripples around it, and rounding the codes adds tints.
+A smoothing taper hides both but blurs everything (archive §12). Instead the
+encoder decodes its own attempt, finds colours that are nowhere near in the
+picture, and corrects for them. The pictures that need it pay a little
+sharpness, the others almost none, and decoders stay simple.
+*Tried:* a stronger taper alone, which blurred more for less; correcting all of
+the error in colour too, which brought ripples back.
 
 ## Codes
 
@@ -121,6 +131,9 @@ the largest single gain for cut-outs (archive §11.3).
 **Transparent pixels take the mean colour** before the transform, so an outline
 does not leak into the colour channels.
 
+**Opacity is allowed to overshoot.** It is clamped at 0 and 1, so larger
+amplitudes give a sharper outline and the excess is never seen.
+
 **Not adopted:** predicting colour detail from lightness, whose stored gain cost
 more than it saved (archive §7.10, §13.14); vector quantization, which needs
 large tables in every decoder; dither, which would make output less predictable
@@ -143,6 +156,4 @@ much better pictures than these.
 ## Open questions
 
 - No human study has checked that these scores match what people see.
-- Both the mean and the transform use OKLAB rather than linear light. That is an
-  argument about perception, not a measurement of the mean itself.
 - Tier 2 is behind WebP on graphics.

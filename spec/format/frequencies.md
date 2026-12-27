@@ -5,11 +5,11 @@
 ### 6.1 Cosine transform
 
 Each channel is one cosine transform over the whole image; there are no blocks.
-For an image of `w` × `h` pixels:
+For a raster of `w` × `h`:
 
 ```
 basis(cx, cy, x, y) = cos(pi / w * cx * (x + 0.5)) * cos(pi / h * cy * (y + 0.5))
-F(cx, cy)           = sum over pixels of value * basis / (w * h)
+F(cx, cy)           = sum over the raster of value * basis / (w * h)
 ```
 
 `F(0, 0)` is the channel's mean. The inverse, at any raster size, is:
@@ -57,10 +57,10 @@ every tier; a higher tier only takes more of it.
 
 ### 6.3 Frequencies the source cannot hold
 
-If `cx >= w` or `cy >= h` for a source of `w` × `h` pixels, the encoder MUST
-store that coefficient as exactly 0 and leave it out of the channel's scale. A
-source that narrow has no such detail, and the sum would give a copy of a lower
-frequency.
+If `cx >= gw` or `cy >= gh` for the encoder's grid of `gw` × `gh` cells (§10.2),
+the coefficient it wants is exactly 0. This only happens when the picture is
+smaller than the natural size. It has no such detail, and the sum would give a
+copy of a lower frequency.
 
 ### 6.4 Frequencies the render cannot hold
 

@@ -48,72 +48,92 @@ impl CosTable {
     }
 }
 
-/// One channel in the frequency domain.
-pub struct Spectrum {
-    /// The channel's mean.
-    pub dc: f64,
-    /// One value per chosen frequency.
-    pub ac: Vec<f64>,
-    /// The largest `|ac|`, or 0 for a channel that is constant.
-    pub scale: f64,
+/// The transform of a whole raster, for the encoder. It works along rows and
+/// then columns, so it costs little more than reading the raster.
+pub struct Transform<'a> {
+    w: usize,
+    h: usize,
+    coeffs: &'a [(usize, usize)],
+    cos_x: CosTable,
+    cos_y: CosTable,
 }
 
-/// Coefficients computed together in one pass over the pixels.
-const LANES: usize = 4;
+impl<'a> Transform<'a> {
+    pub fn new(w: usize, h: usize, coeffs: &'a [(usize, usize)]) -> Self {
+        let (cos_x, cos_y) = CosTable::pair(w, h, coeffs);
+        Self {
+            w,
+            h,
+            coeffs,
+            cos_x,
+            cos_y,
+        }
+    }
 
-/// Forward DCT of a `w` × `h` channel over `coeffs` (spec §10).
-///
-/// A frequency the raster cannot represent is exactly 0. A channel that is
-/// constant up to rounding noise has every AC exactly 0, so the noise is never
-/// scaled up into codes that differ between platforms.
-///
-/// Each lane sums one coefficient's terms in pixel order, so the result is the
-/// same as computing the coefficients one at a time.
-pub fn forward(
-    channel: &[f64],
-    (w, h): (usize, usize),
-    coeffs: &[(usize, usize)],
-    (cos_x, cos_y): (&CosTable, &CosTable),
-) -> Spectrum {
-    let pixels = (w * h) as f64;
-    let dc = channel.iter().sum::<f64>() / pixels;
-    let mut ac = vec![0.0; coeffs.len()];
-    let live: Vec<usize> = (0..coeffs.len())
-        .filter(|&j| coeffs[j].0 < w && coeffs[j].1 < h)
-        .collect();
+    /// How many horizontal frequencies the tables hold.
+    fn across(&self) -> usize {
+        self.cos_x.values.len() / self.w
+    }
 
-    // Each group's cos_x rows, interleaved. A short group leaves stale lanes,
-    // which are computed and dropped.
-    let mut lanes_x = vec![[0.0; LANES]; w];
-    for group in live.chunks(LANES) {
-        for (k, &j) in group.iter().enumerate() {
-            for (lanes, &c) in lanes_x.iter_mut().zip(cos_x.row(coeffs[j].0)) {
-                lanes[k] = c;
+    fn fits(&self, (cx, cy): (usize, usize)) -> bool {
+        cx < self.w && cy < self.h
+    }
+
+    /// A channel's mean and its first `count` coefficients (spec §6.1). One
+    /// the raster cannot represent is exactly 0.
+    pub fn forward(&self, plane: &[f64], count: usize) -> (f64, Vec<f64>) {
+        let across = self.across();
+        let rows: Vec<f64> = plane
+            .chunks_exact(self.w)
+            .flat_map(|row| {
+                (0..across).map(|cx| {
+                    let mut sum = 0.0;
+                    for (v, c) in row.iter().zip(self.cos_x.row(cx)) {
+                        sum += v * c;
+                    }
+                    sum
+                })
+            })
+            .collect();
+        let at = |cx: usize, cy: usize| {
+            let mut sum = 0.0;
+            for (y, c) in self.cos_y.row(cy).iter().enumerate() {
+                sum += rows[y * across + cx] * c;
+            }
+            sum / (self.w * self.h) as f64
+        };
+        let ac = self.coeffs[..count]
+            .iter()
+            .map(|&(cx, cy)| if self.fits((cx, cy)) { at(cx, cy) } else { 0.0 })
+            .collect();
+        (at(0, 0), ac)
+    }
+
+    /// The raster of a channel.
+    pub fn inverse(&self, dc: f64, ac: &[f64]) -> Vec<f64> {
+        let across = self.across();
+        let mut rows = vec![0.0; self.h * across];
+        for (&v, &(cx, cy)) in ac.iter().zip(self.coeffs) {
+            if !self.fits((cx, cy)) {
+                continue;
+            }
+            let v = v * if cx > 0 { 2.0 } else { 1.0 } * if cy > 0 { 2.0 } else { 1.0 };
+            for (y, c) in self.cos_y.row(cy).iter().enumerate() {
+                rows[y * across + cx] += v * c;
             }
         }
-        let mut sums = [0.0; LANES];
-        for (y, row) in channel.chunks_exact(w).enumerate() {
-            let mut fy = [0.0; LANES];
-            for (k, &j) in group.iter().enumerate() {
-                fy[k] = cos_y.at(coeffs[j].1, y);
-            }
-            for (&value, fx) in row.iter().zip(&lanes_x) {
-                for k in 0..LANES {
-                    sums[k] += value * fx[k] * fy[k];
+        let mut plane = Vec::with_capacity(self.w * self.h);
+        for row in rows.chunks_exact(across) {
+            for x in 0..self.w {
+                let mut value = dc;
+                for (cx, v) in row.iter().enumerate() {
+                    value += v * self.cos_x.at(cx, x);
                 }
+                plane.push(value);
             }
         }
-        for (&j, sum) in group.iter().zip(sums) {
-            ac[j] = sum / pixels;
-        }
+        plane
     }
-
-    let mut scale = ac.iter().fold(0.0f64, |m, v| m.max(v.abs()));
-    if scale < 1e-10 {
-        ac.fill(0.0);
-        scale = 0.0;
-    }
-    Spectrum { dc, ac, scale }
 }
 
 /// Inverse DCT at one pixel (spec §12.6). The factors stay separate so that

@@ -1,61 +1,51 @@
-//! AC coefficients to codes (spec §10).
+//! Coefficients to codes (spec §7.2, §7.3).
 
-use crate::dct::Spectrum;
 use crate::header::scale_value;
 use crate::mulaw::MuLaw;
 
-/// The code whose value, times `scale`, is nearest to `value`. The µ-law grid
-/// is uneven, so the nearest code on the companded scale can be one off; the
-/// two codes on either side are tried as well. A tie keeps the companded code.
-pub(super) fn nearest(law: &MuLaw, value: f64, scale: f64) -> u32 {
-    let start = law.quantize(value / scale);
-    let mut best = start;
-    let mut best_error = f64::INFINITY;
-    for d in [0i64, -1, 1, -2, 2] {
-        let code = (start as i64 + d).clamp(0, law.max_code() as i64) as u32;
-        let error = (law.dequantize(code) * scale - value).abs();
-        if error < best_error {
-            best_error = error;
-            best = code;
-        }
-    }
-    best
+/// A channel whose coefficients are all smaller than this is flat. It is
+/// rounding noise, which differs between platforms once scaled up.
+const NOISE: f64 = 1e-10;
+
+/// A channel's codes, and the coefficients a decoder reads from them.
+pub struct Coded {
+    pub scale: u32,
+    pub codes: Vec<u32>,
+    pub ac: Vec<f64>,
 }
 
-fn squared_error(ac: &[f64], law: &MuLaw, scale: f64) -> f64 {
-    ac.iter()
-        .map(|&v| law.dequantize(nearest(law, v, scale)) * scale - v)
-        .map(|d| d * d)
-        .sum()
-}
-
-/// The scale code that loses the least, and the AC codes under it.
-pub fn fit_scale(spec: &Spectrum, law: &MuLaw, bits: u32, max: f64) -> (u32, Vec<u32>) {
-    if spec.scale == 0.0 {
-        return (0, vec![law.quantize(0.0); spec.ac.len()]);
+/// The scale and codes that lose the least. A tie keeps the lower scale.
+pub fn fit(ac: &[f64], law: &MuLaw, bits: u32, max: f64) -> Coded {
+    if ac.iter().all(|v| v.abs() < NOISE) {
+        return Coded {
+            scale: 0,
+            codes: vec![law.zero(); ac.len()],
+            ac: vec![0.0; ac.len()],
+        };
     }
     let mut best = 1;
     let mut best_error = f64::INFINITY;
     for code in 1..1u32 << bits {
-        let error = squared_error(&spec.ac, law, scale_value(code, bits, max));
+        let scale = scale_value(code, bits, max);
+        let mut error = 0.0;
+        for &v in ac {
+            let d = law.dequantize(law.nearest(v, scale)) * scale - v;
+            error += d * d;
+        }
         if error < best_error {
             best_error = error;
             best = code;
         }
     }
     let scale = scale_value(best, bits, max);
-    let codes = spec.ac.iter().map(|&v| nearest(law, v, scale)).collect();
-    (best, codes)
-}
-
-/// Codes relative to the channel's own peak: how alpha is coded.
-pub fn by_peak(spec: &Spectrum, law: &MuLaw) -> Vec<u32> {
-    let relative = |v: f64| {
-        if spec.scale == 0.0 {
-            0.0
-        } else {
-            v / spec.scale
-        }
-    };
-    spec.ac.iter().map(|&v| law.quantize(relative(v))).collect()
+    let codes: Vec<u32> = ac.iter().map(|&v| law.nearest(v, scale)).collect();
+    let ac = codes
+        .iter()
+        .map(|&code| law.dequantize(code) * scale)
+        .collect();
+    Coded {
+        scale: best,
+        codes,
+        ac,
+    }
 }

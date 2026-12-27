@@ -344,41 +344,7 @@ fn main() {
             run_bench(1, || encoder.encode_batch(&items)[0].as_bytes()[0]);
         }
         "bench-info" => {
-            // Report what this build actually is, so a timing run records which
-            // vector backend produced it rather than leaving the reader to guess.
-            //
-            // The backend predicate below MIRRORS `dispatch` in rust/src/simd/mod.rs
-            // (AVX2, else SSE2, else scalar). It is duplicated rather than exported
-            // because reporting a diagnostic is not worth widening the core's
-            // public API; if that dispatch order changes, change it here too.
-            let simd_feature = cfg!(feature = "simd");
-            let backend = if !simd_feature {
-                "scalar"
-            } else if cfg!(any(target_arch = "x86", target_arch = "x86_64")) {
-                #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-                {
-                    if std::is_x86_feature_detected!("avx2") {
-                        "avx2"
-                    } else if std::is_x86_feature_detected!("sse2") {
-                        "sse2"
-                    } else {
-                        "scalar"
-                    }
-                }
-                #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
-                {
-                    "scalar"
-                }
-            } else if cfg!(target_arch = "aarch64") {
-                "neon"
-            } else if cfg!(all(target_arch = "wasm32", target_feature = "simd128")) {
-                "simd128"
-            } else {
-                "scalar"
-            };
             println!("runtime=rust");
-            println!("simd={backend}");
-            println!("feature_simd={}", u8::from(simd_feature));
             println!("arch={}", std::env::consts::ARCH);
             println!(
                 "threads={}",

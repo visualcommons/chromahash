@@ -42,10 +42,6 @@ const at = (...parts: string[]) => path.join(ROOT, ...parts);
 
 const LANGUAGES: Language[] = [
   { name: "Rust", command: [at("rust/target/release/examples/encode_stdin")] },
-  {
-    name: "Rust without SIMD",
-    command: [at("rust/target/scalar/release/examples/encode_stdin")],
-  },
   { name: "Go", command: [at("go/encode-stdin")] },
   { name: "Swift", command: [at(".build/release/ChromaHashCLI")] },
   {

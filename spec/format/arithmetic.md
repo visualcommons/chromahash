@@ -45,6 +45,21 @@ pow(b, e) = exp(e * ln(b))
 polynomial of degree 16 in Horner form. The transform's angle is computed as
 `((pi / size) * frequency) * (position + 0.5)`.
 
+**Transform, when encoding.** The sums of §6.1 run along each row and then down
+the columns. §10.4's `decode` goes the other way, on the grid:
+
+```
+row(cx, y)  = sum over x of value(x, y) * cos_x(cx, x)
+F(cx, cy)   = (sum over y of row(cx, y) * cos_y(cy, y)) / (w * h)
+
+part(cx, y) = sum, in selection order, over the coefficients with this cx
+              of (F * (cx > 0 ? 2 : 1) * (cy > 0 ? 2 : 1)) * cos_y(cy, y)
+value(x, y) = mean + sum over ascending cx of part(cx, y) * cos_x(cx, x)
+```
+
+The last sum starts from the mean. A decoder instead evaluates each pixel on its
+own (§11.1).
+
 **Cube root.** Three Halley steps from a seed made from the bits of `|x|`:
 
 ```

@@ -15,60 +15,20 @@ fn solid(w: u32, h: u32, r: u8, g: u8, b: u8, a: u8) -> Vec<u8> {
     rgba
 }
 
-// Mirrors test_vectors::gradient_image (the gradient_* spec vectors).
-fn gradient_image(w: u32, h: u32) -> Vec<u8> {
-    let mut rgba = vec![0u8; (w * h * 4) as usize];
-    for y in 0..h {
-        for x in 0..w {
-            let tx = x as f64 / (w - 1).max(1) as f64;
-            let ty = y as f64 / (h - 1).max(1) as f64;
-            let i = ((y * w + x) * 4) as usize;
-            rgba[i] = (tx * 255.0) as u8;
-            rgba[i + 1] = ((1.0 - tx) * ty * 255.0) as u8;
-            rgba[i + 2] = ((1.0 - ty) * 255.0) as u8;
-            rgba[i + 3] = 255;
-        }
-    }
-    rgba
-}
+// Literal hashes, so that a change to the encoder cannot move these tests.
+#[rustfmt::skip]
+const CHECKERBOARD: [u8; 32] = [72, 128, 208, 116, 22, 0, 0, 132, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 109, 219, 182, 117, 219, 214, 117, 219, 54, 111, 155, 55, 15];
+#[rustfmt::skip]
+const ALPHA_RAMP: [u8; 32] = [72, 128, 71, 174, 20, 0, 192, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 109, 219, 134, 109, 219, 180, 109, 219, 182, 109, 219, 182, 13];
+#[rustfmt::skip]
+const WIDE_GRADIENT: [u8; 32] = [8, 191, 197, 230, 109, 88, 109, 184, 129, 194, 17, 90, 159, 26, 222, 221, 29, 158, 221, 221, 29, 182, 142, 219, 166, 109, 19, 135, 105, 219, 182, 109];
+#[rustfmt::skip]
+const SQUARE_GRADIENT: [u8; 32] = [8, 128, 198, 230, 205, 96, 175, 204, 10, 95, 150, 29, 222, 37, 222, 221, 221, 225, 221, 221, 93, 33, 110, 219, 182, 109, 131, 38, 110, 219, 182, 109];
+#[rustfmt::skip]
+const STRIP: [u8; 32] = [8, 0, 59, 171, 235, 225, 244, 234, 225, 221, 221, 221, 221, 221, 221, 221, 221, 221, 221, 221, 157, 179, 109, 219, 182, 109, 243, 182, 109, 219, 182, 109];
 
-fn checkerboard_alpha(w: u32, h: u32) -> Vec<u8> {
-    let mut rgba = vec![0u8; (w * h * 4) as usize];
-    for y in 0..h {
-        for x in 0..w {
-            let i = ((y * w + x) * 4) as usize;
-            if (x + y) % 2 == 0 {
-                rgba[i..i + 4].copy_from_slice(&[255, 0, 0, 255]);
-            } else {
-                rgba[i..i + 4].copy_from_slice(&[0, 0, 255, 0]);
-            }
-        }
-    }
-    rgba
-}
-
-fn alpha_gradient(w: u32, h: u32) -> Vec<u8> {
-    let mut rgba = vec![0u8; (w * h * 4) as usize];
-    for y in 0..h {
-        for x in 0..w {
-            let i = ((y * w + x) * 4) as usize;
-            let a = (x as f64 / (w - 1) as f64 * 255.0) as u8;
-            rgba[i..i + 4].copy_from_slice(&[200, 60, 40, a]);
-        }
-    }
-    rgba
-}
-
-fn strip_gradient(w: u32, h: u32) -> Vec<u8> {
-    let n = (w * h) as usize;
-    let mut rgba = vec![0u8; n * 4];
-    for i in 0..n {
-        let t = i as f64 / (n - 1).max(1) as f64;
-        rgba[i * 4] = (255.0 * (1.0 - t)) as u8;
-        rgba[i * 4 + 2] = (255.0 * t) as u8;
-        rgba[i * 4 + 3] = 255;
-    }
-    rgba
+fn hash(bytes: &[u8]) -> ChromaHash {
+    ChromaHash::from_bytes(bytes).unwrap()
 }
 
 #[test]
@@ -129,7 +89,7 @@ fn decode_golden_alpha() {
     // Alpha hash: the alpha DC/scale + alpha AC must be read at the right bit
     // offsets, and `average_color` must report the sub-255 alpha — pins the
     // alpha-DC read in both the full render and the header-only path.
-    let cb = ChromaHash::encode(8, 8, &checkerboard_alpha(8, 8), Gamut::Srgb);
+    let cb = hash(&CHECKERBOARD);
     let (w, h, rgba) = cb.decode();
     assert_eq!((w, h), (32, 32));
     assert_uniform(&rgba, [255, 0, 0, 132]);
@@ -140,7 +100,7 @@ fn decode_golden_alpha() {
 fn decode_golden_gradient() {
     // A non-flat field exercises the AC read loops and the separable IDCT at
     // every pixel. gradient_200x50 → 32×8.
-    let hash = ChromaHash::encode(200, 50, &gradient_image(200, 50), Gamut::Srgb);
+    let hash = hash(&WIDE_GRADIENT);
     // Version 0, tier 1, opaque; aspect 4:1.
     assert_eq!(hash.as_bytes()[..2], [8, 191]);
     let (w, h, rgba) = hash.decode();
@@ -156,7 +116,7 @@ fn decode_golden_gradient() {
 fn decode_golden_gradient_16x16() {
     // A 32×32 render reaches the high-frequency coefficients the 32×8 case
     // drops. (integration-decode.json)
-    let hash = ChromaHash::encode(16, 16, &gradient_image(16, 16), Gamut::Srgb);
+    let hash = hash(&SQUARE_GRADIENT);
     let (w, h, rgba) = hash.decode();
     assert_eq!((w, h), (32, 32));
     let px = |i: usize| &rgba[i * 4..i * 4 + 4];
@@ -171,7 +131,7 @@ fn decode_golden_gradient_16x16() {
 fn decode_alpha_gradient_varies() {
     // Decoded alpha must ramp across the row — pins the alpha AC bit offsets
     // and scale, which a uniform-alpha vector (checkerboard) can't reach.
-    let hash = ChromaHash::encode(8, 8, &alpha_gradient(8, 8), Gamut::Srgb);
+    let hash = hash(&ALPHA_RAMP);
     let (w, h, rgba) = hash.decode();
     assert_eq!((w, h), (32, 32));
     let px = |i: usize| &rgba[i * 4..i * 4 + 4];
@@ -187,7 +147,7 @@ fn decode_capped_golden() {
     // Capping renders at a coarser raster — pins decode_capped's size math and
     // the frequency filter that drops coefficients with cx ≥ w or cy ≥ h.
     // Sampling along the strip (not just pixel 0) makes that filter observable.
-    let strip = ChromaHash::encode(1, 100, &strip_gradient(1, 100), Gamut::Srgb);
+    let strip = hash(&STRIP);
     let (w, h, rgba) = strip.decode_capped(1, 100);
     assert_eq!((w, h), (1, 32));
     let px = |i: usize| &rgba[i * 4..i * 4 + 4];
@@ -197,7 +157,7 @@ fn decode_capped_golden() {
     assert_eq!(px(24), [58, 0, 199, 255]);
     assert_eq!(px(31), [0, 15, 249, 255]);
 
-    let grad = ChromaHash::encode(16, 16, &gradient_image(16, 16), Gamut::Srgb);
+    let grad = hash(&SQUARE_GRADIENT);
     let (w, h, rgba) = grad.decode_capped(8, 8);
     assert_eq!((w, h), (8, 8));
     assert_eq!(&rgba[0..4], [43, 41, 243, 255]);
@@ -205,7 +165,7 @@ fn decode_capped_golden() {
 
 #[test]
 fn each_axis_is_capped_alone() {
-    let hash = ChromaHash::encode(16, 16, &gradient_image(16, 16), Gamut::Srgb);
+    let hash = hash(&SQUARE_GRADIENT);
     let size = |max_w, max_h| {
         let (w, h, rgba) = hash.decode_capped(max_w, max_h);
         assert_eq!(rgba.len(), (w * h * 4) as usize);
