@@ -53,7 +53,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import sharp from "sharp";
 import { ALPHA_IMAGES } from "./alpha-images.ts";
-import { USER_AGENT } from "./corpus-pin.ts";
+import { USER_AGENT, politeFetch } from "./corpus-pin.ts";
 import {
   ALPHA_HOLDOUT3_PREFIX,
   GRAPHIC_HOLDOUT3_PREFIX,
@@ -582,13 +582,8 @@ export async function commonsFacts(
         "LicenseShortName|Artist|Categories|DateTimeOriginal",
       titles: batch.join("|"),
     });
-    const response = await fetch(`${COMMONS_API}?${params}`, {
-      headers: { "User-Agent": USER_AGENT },
-    });
-    if (!response.ok) {
-      throw new Error(`Commons answered HTTP ${response.status}`);
-    }
-    const body = (await response.json()) as {
+    const answer = await politeFetch(`${COMMONS_API}?${params}`);
+    const body = JSON.parse(answer.toString()) as {
       query?: {
         normalized?: { from: string; to: string }[];
         pages?: Record<string, ImageInfoPage>;

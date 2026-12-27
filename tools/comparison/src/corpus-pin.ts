@@ -287,3 +287,21 @@ export async function ensurePinnedFixture(
   await fs.writeFile(filePath, body);
   return true;
 }
+
+/** Fetch one URL, waiting exactly as long as the host asks. */
+export async function politeFetch(url: string): Promise<Buffer> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const response = await fetch(url, {
+      headers: { "User-Agent": USER_AGENT },
+    });
+    const body = Buffer.from(await response.arrayBuffer());
+    if (response.ok) return body;
+    if (response.status !== 429 && response.status < 500) {
+      throw new Error(`HTTP ${response.status} for ${url}`);
+    }
+    const wait = Number(response.headers.get("retry-after")) || 60;
+    console.log(`HTTP ${response.status}: waiting ${wait} s as asked`);
+    await new Promise((resolve) => setTimeout(resolve, (wait + 5) * 1000));
+  }
+  throw new Error(`still refused after waiting: ${url}`);
+}

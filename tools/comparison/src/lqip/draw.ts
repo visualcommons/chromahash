@@ -22,7 +22,7 @@ import {
   commonsFacts,
   pinnedCommonsTitle,
 } from "../corpus-covariates.ts";
-import { USER_AGENT } from "../corpus-pin.ts";
+import { politeFetch } from "../corpus-pin.ts";
 import { GRAPHIC_IMAGES } from "../graphic-images.ts";
 import { loadImage } from "../image-loader.ts";
 import { CURATED_IMAGES } from "../natural-images.ts";
@@ -253,24 +253,6 @@ export function thumbnailUrl(url: string): string {
   const name = path.posix.basename(url);
   const base = url.replace("/commons/", "/commons/thumb/");
   return `${base}/${THUMB_WIDTH}px-${name}`;
-}
-
-/** Fetch one URL, waiting exactly as long as the host asks. */
-export async function politeFetch(url: string): Promise<Buffer> {
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const response = await fetch(url, {
-      headers: { "User-Agent": USER_AGENT },
-    });
-    const body = Buffer.from(await response.arrayBuffer());
-    if (response.ok) return body;
-    if (response.status !== 429 && response.status < 500) {
-      throw new Error(`HTTP ${response.status} for ${url}`);
-    }
-    const wait = Number(response.headers.get("retry-after")) || 60;
-    console.log(`HTTP ${response.status}: waiting ${wait} s as asked`);
-    await sleep(wait + 5);
-  }
-  throw new Error(`still refused after waiting: ${url}`);
 }
 
 /** The committed list of sealed images. */
