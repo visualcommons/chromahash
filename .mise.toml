@@ -19,6 +19,7 @@ dotnet = "9"
 "aqua:cli/cli" = "2.93.0"   # gh — used by the Android publishing bootstrap tasks
 "aqua:jdx/hk" = "1.56.1"    # git hook manager; config in hk.pkl, install with `hk install`
 "aqua:apple/pkl" = "0.33.2" # evaluates the experiment records in experiments/
+"github:getkono/hangshu" = "0.2.0" # counts lines for the file size check
 
 [settings]
 experimental = true
@@ -32,11 +33,21 @@ experimental = true
 # implementation; `mise run 'test:*'` and friends select leaves by glob.
 #
 # Unlike the justfile this replaces, mise runs `depends` in PARALLEL by default.
-# That is the desired behaviour for the aggregates. Where it is not — see
-# benchmark:batch — the ordering is expressed with a sequential `run` array
-# instead of `depends`.
+# That is the desired behaviour for the aggregates. Where order matters, use a
+# sequential `run` array instead.
 
 # ─── All languages ───────────────────────────────────────────────────────────
+
+# One after another, cheapest first, so a failure shows up early.
+[tasks.verify]
+description = "Check everything: records, sizes, formatting, lints, builds and tests"
+run = [
+  { tasks = ["validate:spec", "check:versions", "check:size", "experiments"] },
+  { task = "format:check" },
+  { task = "lint" },
+  { task = "build" },
+  { task = "test" },
+]
 
 [tasks.format]
 description = "Format all implementations"
@@ -673,63 +684,6 @@ CARGO_TARGET_DIR=rust/target/scalar cargo build --manifest-path rust/Cargo.toml 
     --release --no-default-features --example encode_stdin
 """
 
-# ─── Batch benchmarks ─────────────────────────────────────────────────────────
-# Intentionally sequential — running these in parallel would skew the numbers,
-# since each benchmark wants the whole machine. mise runs `depends` in parallel,
-# so the ordering is expressed as a sequential `run` array instead. Do not turn
-# this back into a `depends` list.
-
-[tasks."benchmark:batch"]
-description = "Every BatchEncoder throughput benchmark, run one at a time"
-run = [
-  { task = "benchmark:batch:rust" },
-  { task = "benchmark:batch:go" },
-  { task = "benchmark:batch:swift" },
-  { task = "benchmark:batch:jvm" },
-  { task = "benchmark:batch:csharp" },
-  { task = "benchmark:batch:python" },
-  { task = "benchmark:batch:ts" },
-]
-
-[tasks."benchmark:batch:rust"]
-description = "Rust BatchEncoder throughput benchmark"
-run = "cargo run --manifest-path rust/Cargo.toml --release --example batch_bench"
-
-[tasks."benchmark:batch:ts"]
-description = "TypeScript BatchEncoder throughput benchmark"
-depends = ["cbuild:ts"]
-run = "pnpm --prefix typescript run bench"
-
-[tasks."benchmark:batch:jvm"]
-description = "JVM BatchEncoder throughput benchmark"
-run = "( cd bindings/uniffi/jvm && ./gradlew bench -q )"
-
-[tasks."benchmark:batch:swift"]
-description = "Swift BatchEncoder throughput benchmark"
-depends = ["cbuild:swift"]
-run = '''
-if [ "$(uname)" != "Darwin" ]; then
-    echo "benchmark:batch:swift: SKIPPED — no xcframework off macOS (see cbuild:swift)." >&2
-    exit 0
-fi
-CHROMAHASH_LOCAL_XCFRAMEWORK=1 swift run -c release ChromaHashBatchBench
-'''
-
-[tasks."benchmark:batch:go"]
-description = "Go BatchEncoder throughput benchmark"
-depends = ["cbuild:go"]
-run = "( cd go && CGO_ENABLED=1 go test -bench=Encode -benchmem -run='^$' ./... )"
-
-[tasks."benchmark:batch:python"]
-description = "Python BatchEncoder throughput benchmark"
-depends = ["cbuild:python"]
-run = "( cd python && uv run python benchmarks/batch_bench.py )"
-
-[tasks."benchmark:batch:csharp"]
-description = "C# BatchEncoder throughput benchmark"
-depends = ["cbuild:csharp"]
-run = "dotnet run -c Release --project csharp/benchmarks/Chromahash.Bench"
-
 # ─── Repo ────────────────────────────────────────────────────────────────────
 
 # Every publishable manifest must carry the core crate's version. Each
@@ -740,9 +694,12 @@ run = "dotnet run -c Release --project csharp/benchmarks/Chromahash.Bench"
 description = "Check every publishable manifest carries the core crate's version"
 run = "./tools/ci/check-versions.sh"
 
+# A file nobody can review in one sitting should be split.
+[tasks."check:size"]
+description = "Check that no hand-written file is too long"
+run = "python3 tools/ci/check-file-size.py"
+
 # Independently re-derive the spec constants and check them against
-# spec/constants.py. Documented in TESTING.md since the beginning but wired to
-# nothing — no task and no workflow ran it until ci-repo.yml.
 [tasks."validate:spec"]
 description = "Re-derive the spec constants and check them against spec/constants.py"
 run = "python3 spec/validate.py"

@@ -1,23 +1,8 @@
 name: CI (Repo)
 
-# Repo-wide invariants that belong to no single language, and that no
-# path-filtered workflow was watching:
-#
-#  - `versions`: every publishable manifest carries the core crate's version.
-#    Each release-*.yml checks the pushed tag against its own manifest and
-#    fails only that pipeline, so a stale manifest does not announce itself —
-#    it just leaves one registry a version behind. Between 0.6.0 and 0.7.0
-#    eight manifests were stale, which would have failed five of eight
-#    publish workflows.
-#
-#  - `spec`: spec/ is the source of truth, and it matched no workflow's path
-#    filter at all. Editing spec/constants.py or a golden vector in
-#    spec/test-vectors/ — read at test time by ten suites — ran nothing but
-#    the commit linter. This job runs the spec's own derivation check and the
-#    Rust conformance suite, and the language workflows now list the vectors
-#    in their own path filters.
-#
-# No path filter: both jobs are cheap and both are about the repo as a whole.
+# Checks that belong to no single language, so they run on every change: the
+# package versions agree, no hand-written file is too long, the experiment
+# records are valid, and the specification, its vectors and the core agree.
 
 on:
   push:
@@ -38,6 +23,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./tools/ci/check-versions.sh
+
+  file-size:
+    name: File sizes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+        with:
+          install_args: github:getkono/hangshu
+      - run: ./tools/ci/check-file-size.py
 
   experiments:
     name: Experiment records

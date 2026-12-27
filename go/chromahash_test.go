@@ -15,7 +15,7 @@ import (
 // the cross-language parity gate. Per-function unit tests of the algorithm live
 // in the Rust core (the single source of truth).
 
-// ── helpers (shared with batch_test.go / batch_bench_test.go) ─────────────────
+// ── helpers (shared with batch_test.go) ─────────────────
 
 func solidImage(w, h int, r, g, b, a byte) []byte {
 	rgba := make([]byte, w*h*4)

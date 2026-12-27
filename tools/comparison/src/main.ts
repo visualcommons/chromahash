@@ -9,8 +9,8 @@ import { CodecThumbAdapter } from "./adapters/codec-thumb.ts";
 import { LqipModernAdapter } from "./adapters/lqip-modern.ts";
 import { ThumbHashAdapter } from "./adapters/thumbhash.ts";
 import { UnpicAdapter } from "./adapters/unpic.ts";
-import { REFLOW_CONTAINER_PX, aspectFidelity } from "./aspect.ts";
-import { ensurePins, isReal } from "./corpus.ts";
+import { REFLOW_CONTAINER_PX } from "./aspect.ts";
+import { ensurePins } from "./corpus.ts";
 import { ensureGamutReferenceBuilt, gamutToSrgbReference } from "./gamut.ts";
 import { generateFixtures } from "./generate-fixtures.ts";
 import { buildHarnesses, runAllHarnesses } from "./harness-runner.ts";
@@ -19,7 +19,6 @@ import {
   fileBufferToDisplayDataUri,
   loadImage,
   rgbaToDataUri,
-  writeImageFile,
 } from "./image-loader.ts";
 import {
   ALPHA_BACKDROP,
@@ -36,31 +35,30 @@ import { defaultJobs, mapConcurrent } from "./pool.ts";
 import {
   ALL_TIERS,
   CODEC_FLOOR_BYTES,
-  DEFAULT_TIER,
   type RdVariant,
   TIER_BYTES,
   buildRdLineup,
   chromaHashLabel,
 } from "./rd/lineup.ts";
 import { computeRdCurves, generateRdSection } from "./rd/report.ts";
+import { writeAssets } from "./report-assets.ts";
+import {
+  type ImageEntry,
+  categorizeImage,
+  computeFormatStats,
+} from "./report-stats.ts";
 import {
   FORMAT_NAMES,
   LANGUAGES,
   PHOTO_CATEGORIES,
-  categorizeImage,
-  computeFormatStats,
+  type ReportMeta,
   generateReport,
 } from "./report.ts";
-import type { ReportMeta } from "./report.ts";
 import type {
-  ComparisonImageJson,
   ComparisonJson,
   FormatAdapter,
-  FormatJson,
   FormatResult,
   HarnessResult,
-  ImageCategory,
-  ImplementationJson,
 } from "./types.ts";
 import type { UpscalePolicy } from "./upscale.ts";
 
@@ -135,16 +133,6 @@ function deriveJsonPath(htmlPath: string): string {
 }
 
 const jsonPath = values.json ?? deriveJsonPath(outputPath);
-
-/** Make a filesystem- and URL-safe slug for image file names. */
-function slugify(value: string): string {
-  return value.replace(/#/g, "sharp").replace(/[^A-Za-z0-9._-]+/g, "-");
-}
-
-/** Hex-encode a hash (empty input -> empty string). */
-function toHex(bytes: Uint8Array): string {
-  return bytes.length > 0 ? Buffer.from(bytes).toString("hex") : "";
-}
 
 /**
  * Resolve the source commit the report is built from: an explicit --commit flag,
@@ -326,19 +314,6 @@ async function main(): Promise<void> {
     activeFormatNames = [...known, ...extra];
   }
 
-  interface Entry {
-    name: string;
-    category: ImageCategory;
-    originalWidth: number;
-    originalHeight: number;
-    smallWidth: number;
-    smallHeight: number;
-    originalDataUri: string;
-    loResDataUri: string;
-    formatResults: FormatResult[];
-    harnessResults: HarnessResult[];
-  }
-
   // Force the wide-gamut shim's build before fanning out: `ensureBuilt` is a
   // check-then-act around a `cargo build`, so concurrent first-callers would
   // each launch one. Only gamut fixtures reach it, so only pay for it if the
@@ -354,10 +329,10 @@ async function main(): Promise<void> {
   // The real throttle is the semaphore around iqa-cli, not this width; going
   // wider here only keeps that semaphore fed while an image is busy encoding.
   let done = 0;
-  const entries: Entry[] = await mapConcurrent(
+  const entries: ImageEntry[] = await mapConcurrent(
     imagePaths,
     jobs,
-    async (imagePath): Promise<Entry> => {
+    async (imagePath): Promise<ImageEntry> => {
       const fileName = path.basename(imagePath);
       const name = fileName.replace(/\.[^.]+$/, "");
       const category = categorizeImage(fileName);
@@ -480,94 +455,7 @@ async function main(): Promise<void> {
   await fs.rm(imagesDir, { recursive: true, force: true });
   await fs.mkdir(imagesDir, { recursive: true });
 
-  const jsonImages: ComparisonImageJson[] = [];
-  for (const entry of entries) {
-    const base = slugify(entry.name);
-
-    const [originalFile, inputFile] = await Promise.all([
-      writeImageFile(entry.originalDataUri, imagesDir, `${base}__original`),
-      writeImageFile(entry.loResDataUri, imagesDir, `${base}__input`),
-    ]);
-    entry.originalDataUri = `${imagesSubdir}/${originalFile.fileName}`;
-    entry.loResDataUri = `${imagesSubdir}/${inputFile.fileName}`;
-
-    const formats: FormatJson[] = await Promise.all(
-      entry.formatResults.map(async (r): Promise<FormatJson> => {
-        let preview: string | null = null;
-        let css: string | null = null;
-        if (r.dataUri.startsWith("css:")) {
-          // CSS-only formats (e.g. unpic) keep their sentinel; no file is written.
-          css = r.dataUri.slice(4);
-        } else if (r.dataUri) {
-          const file = await writeImageFile(
-            r.dataUri,
-            imagesDir,
-            `${base}__fmt-${slugify(r.formatName)}`,
-          );
-          preview = `${imagesSubdir}/${file.fileName}`;
-          r.dataUri = preview;
-        }
-        return {
-          formatName: r.formatName,
-          encodedSizeBytes: r.encodedSizeBytes,
-          decodedWidth: r.decodedWidth,
-          decodedHeight: r.decodedHeight,
-          preview,
-          css,
-          metrics: r.metrics,
-          metricsBlurred: r.metricsBlurred,
-          local: r.local,
-          intrinsicSize: r.intrinsicSize,
-          // Scored against the ORIGINAL: that is the shape which eventually
-          // loads, so it is the shape the layout shift is felt against. The
-          // harness's own <=100px encoder input contributes a little of this
-          // (~0.5%), reported separately rather than netted out -- see
-          // aspect.ts and `encoderInputFloor`.
-          aspect: aspectFidelity(
-            r.intrinsicSize,
-            entry.originalWidth,
-            entry.originalHeight,
-          ),
-        };
-      }),
-    );
-
-    const implementations: ImplementationJson[] = await Promise.all(
-      entry.harnessResults.map(async (r): Promise<ImplementationJson> => {
-        let preview: string | null = null;
-        if (r.dataUri) {
-          const file = await writeImageFile(
-            r.dataUri,
-            imagesDir,
-            `${base}__lang-${slugify(r.language)}`,
-          );
-          preview = `${imagesSubdir}/${file.fileName}`;
-          r.dataUri = preview;
-        }
-        return {
-          language: r.language,
-          hash: toHex(r.hash),
-          matches: r.matches,
-          error: r.error,
-          preview,
-        };
-      }),
-    );
-
-    jsonImages.push({
-      name: entry.name,
-      category: entry.category,
-      real: isReal(entry.name),
-      originalWidth: entry.originalWidth,
-      originalHeight: entry.originalHeight,
-      original: entry.originalDataUri,
-      encoderInput: entry.loResDataUri,
-      encoderInputWidth: entry.smallWidth,
-      encoderInputHeight: entry.smallHeight,
-      formats,
-      implementations,
-    });
-  }
+  const jsonImages = await writeAssets(entries, imagesDir, imagesSubdir);
 
   // Summary stats are reused by both the JSON output and the console summary.
   const naturalStats = computeFormatStats(entries, activeFormatNames, (e) =>
