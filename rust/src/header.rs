@@ -29,11 +29,13 @@ impl Header {
     /// Write the header at the start of a zeroed buffer, and return a writer
     /// for what follows it.
     pub fn write<'a>(&self, hash: &'a mut [u8]) -> BitWriter<'a> {
-        hash[0] = FORMAT_VERSION
-            | (self.tier << VERSION_BITS)
-            | ((self.has_alpha as u8) << ALPHA_FLAG_BIT);
-        hash[1] = self.aspect;
-        let mut out = BitWriter::new(hash, 16);
+        // The alpha flag is the last field of byte 0 but for a reserved 0 bit.
+        BitWriter::new(hash, ALPHA_FLAG_BIT as usize).put(1, self.has_alpha as u32);
+        let mut out = BitWriter::new(hash, 0);
+        out.put(VERSION_BITS, FORMAT_VERSION as u32);
+        out.put(TIER_BITS, self.tier as u32);
+        let mut out = BitWriter::new(hash, 8);
+        out.put(8, self.aspect as u32);
         for (bits, code) in DC_BITS.into_iter().zip(self.dc) {
             out.put(bits, code);
         }

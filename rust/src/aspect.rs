@@ -19,13 +19,10 @@ pub fn decode_aspect(byte: u8) -> f64 {
 fn base_output_size(byte: u8) -> (u32, u32) {
     let edge = BASE_LONG_EDGE as f64;
     let ratio = decode_aspect(byte);
-    if ratio > 1.0 {
-        let h = round_half_away_from_zero(edge / ratio).max(1.0) as u32;
-        (BASE_LONG_EDGE, h)
-    } else {
-        let w = round_half_away_from_zero(edge * ratio).max(1.0) as u32;
-        (w, BASE_LONG_EDGE)
-    }
+    // One of the two divisors is 1, which leaves that side at the full edge.
+    let w = round_half_away_from_zero(edge * ratio.min(1.0)).max(1.0);
+    let h = round_half_away_from_zero(edge / ratio.max(1.0)).max(1.0);
+    (w as u32, h as u32)
 }
 
 /// Decode the natural output size for an aspect byte at a given `tier` code.
