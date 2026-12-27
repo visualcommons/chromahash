@@ -1,0 +1,43 @@
+amends "../Template.pkl"
+
+import "../Corpora.pkl"
+
+question = "Do the 411-byte and 1623-byte tiers earn their place in a placeholder format?"
+
+status = "draft"
+
+arms {
+  new { name = "tier 2"; tier = 2; control = true }
+  new { name = "tier 3"; tier = 3 }
+  new {
+    name = "tier 3, no coder"
+    tier = 3
+    settings { ["ac_coder"] = "0"; ["l1_up"] = "26:5"; ["c_up"] = "9:4" }
+  }
+  new { name = "tier 4"; tier = 4 }
+}
+
+rivals { "webp"; "avif"; "jpeg" }
+
+corpora {
+  new { split = Corpora.photoTune; role = "tune" }
+  new { split = Corpora.photoTune2; role = "tune" }
+  new { split = Corpora.graphicTune; role = "tune" }
+}
+
+metrics {
+  new {
+    name = "blurred ΔE00"
+    better = "lower"
+    measures =
+      "Mean CIEDE2000 after both pictures are averaged down to a 16, 32 or 64 px long edge: colour and layout, without detail."
+  }
+  new {
+    name = "false structure"
+    better = "lower"
+    measures =
+      "RMS distance, in 8-bit levels, by which the decode leaves the range of levels the original holds nearby: halos and ripples. A blur scores zero."
+  }
+}
+
+command = "mise run experiment large-tiers"
