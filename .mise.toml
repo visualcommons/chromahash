@@ -43,10 +43,18 @@ experimental = true
 description = "Check everything: records, sizes, formatting, lints, builds and tests"
 run = [
   { tasks = ["validate:spec", "check:versions", "check:size", "experiments"] },
+  { task = "install:js" },
   { task = "format:check" },
   { task = "lint" },
   { task = "build" },
   { task = "test" },
+]
+
+[tasks."install:js"]
+description = "Install the packages the TypeScript code needs"
+run = [
+  "pnpm --prefix typescript install --frozen-lockfile",
+  "pnpm --prefix tools/comparison install --frozen-lockfile",
 ]
 
 [tasks.format]
