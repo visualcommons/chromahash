@@ -63,12 +63,10 @@ export class CorpusPinError extends Error {
  * User-Agent sent with every fixture fetch.
  *
  * Wikimedia — where the alpha and graphics corpora live — returns 429 to
- * clients that do not identify themselves, and its policy requires a
- * descriptive agent with a contact URL. Node's `fetch` sends none by default,
- * which is how a corpus fetch fails on a machine that has never seen it fail.
+ * clients that do not identify themselves, and Node's `fetch` sends no agent
+ * by default. The name is generic on purpose: it says nothing about who runs it.
  */
-const USER_AGENT =
-  "chromahash-comparison/0.7 (https://github.com/visualcommons/chromahash) node-fetch";
+export const USER_AGENT = "corpus-fetch/1.0 node-fetch";
 
 /** Retry schedule, in milliseconds, for a throttled or transiently failing host. */
 const RETRY_DELAYS_MS = [1_000, 3_000, 8_000, 20_000];

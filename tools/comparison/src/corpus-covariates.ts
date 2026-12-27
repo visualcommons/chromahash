@@ -53,6 +53,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import sharp from "sharp";
 import { ALPHA_IMAGES } from "./alpha-images.ts";
+import { USER_AGENT } from "./corpus-pin.ts";
 import {
   ALPHA_HOLDOUT3_PREFIX,
   GRAPHIC_HOLDOUT3_PREFIX,
@@ -502,8 +503,6 @@ export async function measureFile(bytes: Buffer): Promise<Covariates> {
 // ─── Commons ────────────────────────────────────────────────────────────────
 
 const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
-const USER_AGENT =
-  "chromahash-corpus-covariates/0.7 (https://github.com/visualcommons/chromahash) node-fetch";
 const CANDIDATE_DIR = path.resolve(import.meta.dirname, "../output/candidates");
 
 /**

@@ -38,6 +38,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { ALPHA_IMAGES } from "./alpha-images.ts";
+import { USER_AGENT } from "./corpus-pin.ts";
 import {
   CORPUS_SPLITS,
   type CorpusSplit,
@@ -283,8 +284,6 @@ interface ProbeTarget {
 }
 
 const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
-const PROBE_USER_AGENT =
-  "chromahash-corpus-probe/0.7 (https://github.com/visualcommons/chromahash) node-fetch";
 /** Commons answers at most 50 titles per query for an anonymous client. */
 const TITLES_PER_QUERY = 50;
 const UPLOAD_URL =
@@ -396,7 +395,7 @@ async function probe(targets: ProbeTarget[]): Promise<string[]> {
       titles: batch.join("|"),
     });
     const response = await fetch(`${COMMONS_API}?${params}`, {
-      headers: { "User-Agent": PROBE_USER_AGENT },
+      headers: { "User-Agent": USER_AGENT },
     });
     if (!response.ok) {
       throw new Error(
