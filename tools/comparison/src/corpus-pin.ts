@@ -52,6 +52,9 @@ export class CorpusPinError extends Error {
   }
 }
 
+/** No source could supply a fixture: worth trying again later. */
+export class CorpusFetchError extends CorpusPinError {}
+
 /**
  * Load one pinned fixture: reuse the cache when its digest matches, otherwise
  * fetch and verify before writing. Throws on a fetch failure or a digest
@@ -63,10 +66,12 @@ export class CorpusPinError extends Error {
  * User-Agent sent with every fixture fetch.
  *
  * Wikimedia — where the alpha and graphics corpora live — returns 429 to
- * clients that do not identify themselves, and Node's `fetch` sends no agent
- * by default. The name is generic on purpose: it says nothing about who runs it.
+ * clients that do not identify themselves, and its policy asks for a contact
+ * URL. Node's `fetch` sends no agent by default. The repository is public and
+ * the agent names nobody who runs it.
  */
-export const USER_AGENT = "corpus-fetch/1.0 node-fetch";
+export const USER_AGENT =
+  "chromahash-comparison/0.8 (https://github.com/visualcommons/chromahash) node-fetch";
 
 /** Retry schedule, in milliseconds, for a throttled or transiently failing host. */
 const RETRY_DELAYS_MS = [1_000, 3_000, 8_000, 20_000];
@@ -202,7 +207,7 @@ async function fetchFromAny(
       }
     }
   }
-  throw new CorpusPinError(
+  throw new CorpusFetchError(
     [
       `corpus fixture ${label} could not be fetched from any of its ${urls.length} source(s):`,
       ...failures,
