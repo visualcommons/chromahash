@@ -199,7 +199,7 @@ if (process.argv[1] === import.meta.filename) {
       const r = judge(corpus, arm);
       const [e16, e32, e64] = r.blurred as [Comparison, Comparison, Comparison];
       console.log(
-        `${arm} (${r.bytes.toFixed(0)} B) against ${r.rival.split(" ")[0]} (${r.rivalBytes.toFixed(0)} B)`,
+        `${arm} (${r.bytes.toFixed(0)} B) against ${r.rival.split(" <= ")[0]} (${r.rivalBytes.toFixed(0)} B)`,
       );
       console.log(
         `  colour at 16 px ${show(e16)}, 32 px ${show(e32)}, 64 px ${show(e64)}  ${r.winsOnColour ? "WINS" : "does not win"}`,
