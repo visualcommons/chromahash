@@ -40,16 +40,17 @@ of an image, to show while the real one loads.
 |---|---|---|---|
 | 0, compact | 21 | 32 px | 11 bytes per image matter more than layout |
 | 1, default | 32 | 32 px | Almost always: start here |
-| 2, highest | 108 (103 with transparency) | 64 px | The preview is large or prominent, and 108 bytes are affordable |
+| 2, highest | 108 (103 with transparency) | 64 px | A large or prominent preview of a photograph, where a finer blur is worth 76 more bytes |
 
 **Which tier?** All three passed the same [test](experiments/everyday/Experiment.pkl)
 on 160 everyday pictures: no invented colour, ripples or wrong overall colour in
-any of them. They differ in how much layout survives. The main shapes were lost in
-18 of the 160 at tier 0, 6 at tier 1 and none at tier 2. At tiers 0 and 1 a small
-bright or dark object spreads into its surroundings.
+any of them. That still allows a true rate of up to 2.3%. They differ in how much
+layout survives. The main shapes were lost in 18 of the 160 at tier 0 (7 to 17%),
+6 at tier 1 (1 to 8%) and none at tier 2. At tiers 0 and 1 a small bright or dark
+object spreads into its surroundings.
 
-A preview shows colour and rough layout. Even at 108 bytes it usually won't show
-what the picture is of.
+A preview shows colour and rough layout. Even at 108 bytes it is a finer blur, not
+a thumbnail: one person recognised the subject in 11 of 39 pictures.
 
 - **Colour first.** It stores the mean colour and the strongest low frequencies
   in [OKLAB](https://bottosson.github.io/posts/oklab/), a perceptually uniform
@@ -64,11 +65,31 @@ what the picture is of.
 - **The same bytes in every language.** One Rust core with no dependencies sits
   behind every package, and all of them are tested against the same vectors.
 
-**How good is it?** At 108 bytes it is closer in colour to the original than a
-WebP file of that size on photographs, and about level with it on graphics such as
-screenshots and posters ([everyday](experiments/everyday/Experiment.pkl)). No WebP,
-AVIF or JPEG file is as small as the other tiers. With much more than 110 bytes to
-spend, use a small WebP or AVIF.
+**How good is it?** The table gives the difference in colour from the original
+(mean CIEDE2000 at 32 px) minus that of the best rival of the same size, with 95%
+intervals. Below zero, ChromaHash is closer. The pictures are 112 photographs and
+48 graphics, such as screenshots and posters.
+
+| Bytes | Rival | Photographs | Graphics |
+|---|---|---|---|
+| 108 | WebP file | **−0.94** [−1.09, −0.80] | −0.20 [−0.55, +0.13] |
+| 108 | JPEG without its headers | −0.02 [−0.14, +0.10] | +0.63 [+0.33, +0.93] |
+| 32 | JPEG without its headers | **−0.58** [−0.77, −0.39] | +0.34 [+0.04, +0.65] |
+| 21 | JPEG without its headers | **−0.73** [−0.94, −0.53] | −0.11 [−0.45, +0.21] |
+
+No WebP, AVIF or JPEG *file* is as small as 21 or 32 bytes. An app can get there by
+removing a JPEG's headers and putting them back before decoding, which is the
+fairer test and what the last three rows show. So on photographs the two small
+tiers win. The large one beats a WebP file mostly by not having the file's headers.
+It has less false detail than either rival, by an amount too small to see
+([files](experiments/everyday/Experiment.pkl),
+[without headers](experiments/headerless/Experiment.pkl)). With much more than 110
+bytes to spend, use a small WebP or AVIF.
+
+Encoding and decoding speed has not been measured on quiet hardware yet, so
+nothing is claimed about it
+([#198](https://github.com/visualcommons/chromahash/issues/198)).
+[Why it is this way](spec/RATIONALE.md) lists what else the evidence doesn't show.
 
 ## Documentation
 

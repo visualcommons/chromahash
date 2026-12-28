@@ -43,7 +43,7 @@ experimental = true
 [tasks.verify]
 description = "Check everything: records, sizes, formatting, lints, builds and tests"
 run = [
-  { tasks = ["validate:spec", "check:versions", "check:size", "experiments"] },
+  { tasks = ["validate:spec", "check:compat", "check:versions", "check:size", "experiments"] },
   { task = "install:js" },
   { task = "format:check" },
   { task = "lint" },
@@ -687,6 +687,12 @@ run = [
 [tasks."check:versions"]
 description = "Check every publishable manifest carries the core crate's version"
 run = "./tools/ci/check-versions.sh"
+
+# Decoding is permanent (spec/README.md): the decode vectors of the baseline
+# release may gain cases, but none may change or go.
+[tasks."check:compat"]
+description = "Check that hashes from the baseline release still decode to the same pixels"
+run = "python3 tools/ci/check-decode-compat.py"
 
 # A file nobody can review in one sitting should be split.
 [tasks."check:size"]

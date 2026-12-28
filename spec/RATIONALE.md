@@ -19,9 +19,19 @@ Two kinds of evidence are cited:
 
 **Three tiers, 21 to 108 bytes.** Up to about 48 bytes a WebP file can't exist
 at all, because its container alone is that large. At 108 bytes ChromaHash is
-closer in colour than WebP on photographs and level with it on graphics
+closer in colour than a WebP *file* on photographs, by 0.94 ΔE00 at 32 px
+[0.80, 1.09], and no different on graphics
 ([everyday](../experiments/everyday/Experiment.pkl)). The tiers differ in how
-often the main shapes survive: they were lost in 18, 6 and 0 of its 160 pictures.
+often the main shapes survive: they were lost in 18, 6 and 0 of its 160 pictures
+(95% intervals 7–17%, 1–8% and 0–2.3%).
+
+**Tier 2 is a finer blur for photographs.** It doesn't show what a picture is of,
+and its lead over WebP is mostly WebP's container. Against a JPEG without headers
+it is level on photographs and behind on graphics, by 0.63 [0.33, 0.93]
+([headerless](../experiments/headerless/Experiment.pkl)). It stays because it keeps
+shapes that tier 1 loses, decodes without an image codec, stores transparency and
+gives the same pixels everywhere. An application that has a JPEG decoder and wants
+sharper edges can pack its own headerless JPEG files instead.
 
 *Removed:* tiers of 411 and 1623 bytes. An ordinary WebP or AVIF thumbnail of the
 same size matched or beat them in colour, usually with less false detail
@@ -88,9 +98,10 @@ uses only integers, so every language sorts the same way.
 
 **No favoured direction at tiers 1 and 2.** Putting diagonal detail later gained
 a little on scores (archive §11.5), but with many waves it drew busy pictures as
-plaid. A person comparing them blind preferred the plain order at both tiers and
-saw no difference at tier 0, which therefore keeps the old one
-([look](../experiments/look/Experiment.pkl)).
+plaid. A person comparing them blind preferred the plain order at both tiers: 6
+times against 0 at tier 1 (sign test, p = 0.03) and 18 against 6 at tier 2, where
+it was also softer (p = 0.02). At tier 0 they saw no difference in 18 of 20
+pictures, so it keeps the old one ([look](../experiments/look/Experiment.pkl)).
 
 **Average light, down to the size a hash decodes to.** The eye averages light
 when detail is too small to see, so the encoder does too, before converting to
@@ -150,6 +161,37 @@ more than it saved (archive §7.10, §13.14); vector quantization, which needs
 large tables in every decoder; dither, which would make output less predictable
 for something that is shown blurred.
 
+## Related work
+
+The idea is old, and most of the parts are too. What is different here is given
+for each.
+
+- **[Facebook's preview photos][fb]** (2015) are JPEG files of at most 42 px and
+  about 200 bytes. The headers, the same for every picture, ship with the app, and
+  3 bytes give the version and size. The app blurs the result. ChromaHash is
+  smaller, needs no JPEG decoder and gives the same pixels on every platform. This
+  is the approach that [headerless](../experiments/headerless/Experiment.pkl)
+  tests, with fewer bytes.
+- **[BlurHash][bh]** stores a cosine transform of linear RGB as text. The caller
+  picks the number of waves, and the shape and opacity are not stored. ChromaHash
+  works in OKLAB, picks the waves from the shape, and stores both.
+- **[ThumbHash][th]** is the closest relative: one cosine transform, a lightness
+  and two colour channels, the shape and opacity, in about 21 bytes. ChromaHash took
+  that design further, with a perceptual colour space, wide gamuts, finer codes, a
+  fixed length per tier and an encoder that looks for its own mistakes. On the
+  everyday pictures ThumbHash invented a colour in 20 of 160 (8–19%) and BlurHash
+  in 44 (21–35%), and ChromaHash in none. It was built to avoid exactly that, and
+  its default uses more bytes ([rivals](../experiments/rivals/Experiment.pkl)).
+- **[SQIP][sqip]** draws a picture as a few SVG shapes, in 800 to 1000 bytes. That
+  is another size class, and it wasn't compared.
+- **Small WebP or AVIF files** work wherever the format does and win with a few
+  hundred bytes ([large-tiers](../experiments/large-tiers/Experiment.pkl)).
+
+[fb]: https://engineering.fb.com/2015/08/06/android/the-technology-behind-preview-photos/
+[bh]: https://github.com/woltapp/blurhash/blob/master/Algorithm.md
+[th]: https://evanw.github.io/thumbhash/
+[sqip]: https://github.com/axe312ger/sqip
+
 ## How quality is judged
 
 - **Scores compare formats and catch failures.** A placeholder conveys colour and
@@ -167,10 +209,22 @@ for something that is shown blurred.
 SSIMULACRA2 and Butteraugli are reported but don't decide: they were built for
 much better pictures than these.
 
-## Open questions
+## What the evidence doesn't show
 
-- One person has compared the looks, on large monitors in a well-lit room. Other
-  people, a phone or a dark room might lead to different choices.
-- At 108 bytes the main subject was recognisable in 11 of 39 pictures, seen
-  beside the original. No version tried did better.
-- Tier 2 does not beat WebP on graphics, it only matches it.
+- **How other people see it.** One person compared the looks, on large monitors in
+  a well-lit room, using tuning pictures. Other people, a phone or a dark room
+  might lead to different choices.
+- **That faults never happen.** None in 160 pictures leaves room for a true rate of
+  up to 2.3%, 3.2% for photographs alone (112) and 7.4% for graphics (48).
+- **An independent measure of faults.** The test for invented colour and ripples
+  follows the same idea as the encoder's own check. It can miss a fault that the
+  encoder also misses.
+- **A fresh test against headerless files.** Its pictures had been read once
+  before, for the test against WebP. The format was not tuned on them in between.
+- **Speed.** No figure has been taken on quiet hardware
+  ([#198](https://github.com/visualcommons/chromahash/issues/198)).
+- **Independent agreement between languages.** Most packages share one Rust core,
+  so they agree by construction. The independent checks are
+  [`reference.py`](reference.py) for the whole format and the TypeScript decoder.
+- **Recognisable pictures.** At 108 bytes one person recognised the subject in 11
+  of 39 pictures (15–45%), seen beside the original. No version tried did better.

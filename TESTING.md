@@ -40,6 +40,7 @@ what changed the bytes.
 
 | Layer | Where | What it catches |
 |---|---|---|
+| Compatibility check | `tools/ci/check-decode-compat.py` | A hash from an earlier release that decodes differently |
 | Unit tests | `rust/src` | A wrong step: rounding, packing, selection, colour |
 | Golden vectors | every language | Any change to a hash or a pixel |
 | Property tests | `rust/tests/properties.rs` | Broken promises on random input, such as a hash that validates but does not decode |

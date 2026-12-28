@@ -31,8 +31,9 @@ See the [project repository](https://github.com/visualcommons/chromahash) for th
 full format specification, the other language implementations, and usage
 examples.
 
-> **Note:** ChromaHash is a pre-1.0 **Draft** format — the bitstream is not yet
-> guaranteed stable across versions.
+> **Stability:** a hash made by 0.8.0 or later will decode to the same pixels in
+> every later release. A newer encoder may make a different, better hash of the
+> same picture. The API may still change before 1.0.
 
 ## License
 

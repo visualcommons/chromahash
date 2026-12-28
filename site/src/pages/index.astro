@@ -93,7 +93,9 @@ const cat = picture(home.sizes.id);
       <p class="lede">
         Below about 50 bytes, a WebP file can’t exist at all. At 108 bytes it can,
         and ChromaHash holds its own: closer in colour on photographs, and level
-        on screenshots and posters.
+        on screenshots and posters. Most of that lead is the WebP file’s own
+        headers. A JPEG with its headers removed does as well on photographs, and
+        better on screenshots.
       </p>
     </div>
     <div class="stack">
@@ -105,7 +107,8 @@ const cat = picture(home.sizes.id);
       8, 12, 16, 24, 32, 48, 64, 96 and 128 px, each at the highest quality that
       fits in 108 bytes, container included. The one closest in colour to the
       original is shown, with its size in pixels.
-      <a href={`${REPO}/tree/master/experiments/everyday`}>How this was measured</a>.
+      <a href={`${REPO}/tree/master/experiments/everyday`}>How this was measured</a>,
+      and <a href={`${REPO}/tree/master/experiments/headerless`}>without headers</a>.
       With more bytes than this to spend, use a small WebP or AVIF.
     </p>
   </section>

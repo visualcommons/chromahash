@@ -60,8 +60,12 @@
 //! A hash describes itself: byte 0 carries the format version and the quality
 //! tier, and the byte length follows from them. [`ChromaHash::from_bytes`]
 //! checks all of this and returns [`ChromaHashError`] for anything malformed. A
-//! hash it accepts always decodes. The format is not yet guaranteed stable
-//! across releases before 1.0.
+//! hash it accepts always decodes.
+//!
+//! **Decoding is permanent.** A hash made by 0.8.0 or later decodes to the same
+//! pixels in every later release. The encoder may improve, so a newer release can
+//! give a different hash for the same picture: don't compare hashes to tell
+//! whether two pictures are equal. The API may still change before 1.0.
 //!
 //! # Feature flags
 //!

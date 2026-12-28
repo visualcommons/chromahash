@@ -8,8 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 The format has its own version, a 3-bit field in the first byte of a hash. A
 decoder rejects a version it does not know. That field first appeared in 0.7.1:
 hashes made before then can't be recognised reliably, so an application that
-still holds some must record which release made them. The package is still
-pre-1.0, so a minor release may change the format.
+still holds some must record which release made them.
+
+**From 0.8.0, decoding is permanent:** a hash made by 0.8.0 or later decodes to
+the same pixels in every later release. The encoder may still improve, so the
+hash of a picture can differ between releases. The package is pre-1.0, so a minor
+release may change the API.
 
 **Package coordinates change in 0.7.1.** The `justin13888` → `visualcommons` move
 renames two of them, and neither is picked up automatically by a dependency
