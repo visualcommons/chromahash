@@ -36,8 +36,8 @@ jobs:
         include:
           - { runner: ubuntu-latest,  target: x86_64-unknown-linux-gnu,  rid: linux-x64,   lib: libchromahash_c.so,    zig: true }
           - { runner: ubuntu-latest,  target: aarch64-unknown-linux-gnu, rid: linux-arm64, lib: libchromahash_c.so,    zig: true }
-          - { runner: macos-14,       target: x86_64-apple-darwin,       rid: osx-x64,     lib: libchromahash_c.dylib, zig: false }
-          - { runner: macos-14,       target: aarch64-apple-darwin,      rid: osx-arm64,   lib: libchromahash_c.dylib, zig: false }
+          - { runner: macos-26,       target: x86_64-apple-darwin,       rid: osx-x64,     lib: libchromahash_c.dylib, zig: false }
+          - { runner: macos-26,       target: aarch64-apple-darwin,      rid: osx-arm64,   lib: libchromahash_c.dylib, zig: false }
           - { runner: windows-latest, target: x86_64-pc-windows-msvc,    rid: win-x64,     lib: chromahash_c.dll,      zig: false }
     runs-on: ${{ matrix.runner }}
     steps:
