@@ -47,6 +47,11 @@ hooks {
         depends = List("lint-fix")
         exclusive = true
       }
+      ["file-size"] {
+        check = "mise exec -- python3 tools/ci/check-file-size.py --staged"
+        depends = List("check-clean")
+        exclusive = true
+      }
     }
   }
 
@@ -63,16 +68,8 @@ hooks {
           if [ -n "$base" ]; then mise exec -- convco check "$base..HEAD"; fi
           """
       }
-      ["format-check"] {
-        check = "mise run format:check"
-        exclusive = true
-      }
-      ["lint-check"] {
-        check = "mise run lint"
-        exclusive = true
-      }
-      ["test"] {
-        check = "mise run test"
+      ["verify"] {
+        check = "mise run verify"
         exclusive = true
       }
       // Mutation-test only the core lines this push changes (cargo-mutants

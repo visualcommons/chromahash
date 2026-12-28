@@ -56,7 +56,7 @@ export async function politeFetch(
 ): Promise<Buffer> {
   let problem = "";
   for (const fallback of [...RETRY_SECONDS, null]) {
-    await sleep(lastRequest + GAP_MS - Date.now());
+    await sleep(Math.max(0, lastRequest + GAP_MS - Date.now()));
     lastRequest = Date.now();
     let wait = fallback;
     try {

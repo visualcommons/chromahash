@@ -32,7 +32,6 @@
   "scripts": {
     "build": "tsc",
     "test": "node --test \"src/**/*.test.ts\"",
-    "bench": "node src/batch-bench.ts",
     "format": "biome format --write .",
     "format:check": "biome format .",
     "lint": "biome lint .",

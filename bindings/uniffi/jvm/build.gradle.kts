@@ -187,13 +187,6 @@ tasks.named<JavaExec>("run") {
     standardInput = System.`in`
 }
 
-tasks.register<JavaExec>("bench") {
-    group = "verification"
-    description = "Run the batch-encode throughput benchmark."
-    mainClass.set("io.chromahash.jvm.BatchBenchKt")
-    classpath = sourceSets["main"].runtimeClasspath
-}
-
 // ─── Publishing ─────────────────────────────────────────────────────────────
 // Desktop/server companion to the Android AAR (issue #38). Coordinate
 // io.github.visualcommons:chromahash-jvm:<version>. See RELEASING.md.

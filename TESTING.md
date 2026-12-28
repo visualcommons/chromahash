@@ -8,11 +8,12 @@
 | When | Command |
 |---|---|
 | After any change | `mise run test` |
-| Before pushing | `mise run validate:spec`, `check:versions`, `experiments`, `format:check`, `lint`, `build`, `test` |
+| Before pushing | `mise run verify`, which runs every check, build and test |
 | After changing the encoder | `mise run rd:gate` |
 | After changing SIMD code | `mise run test:simd:diff`, `test:simd:emulated` |
 | After changing the core | `mise run mutants:rust:diff` |
 | After changing the parser or the C API | `mise run fuzz:rust`, `fuzz:c` (needs nightly) |
+| To measure speed, on a quiet machine | `mise run benchmark:session` |
 
 `mise run test` runs the core and every binding against the same vectors. Swift
 needs macOS, so elsewhere its tests are skipped with a message and only
@@ -102,13 +103,19 @@ Its tests compare it with the WebAssembly one.
 ## Hooks and CI
 
 [`hk.pkl`](hk.pkl) defines the git hooks, installed with `hk install`. They run
-the same tasks as above: formatting and lint fixes before a commit, and all
-checks, tests and changed-line mutation tests before a push. To skip the last:
+the same tasks as above: formatting, lint fixes and file sizes before a commit,
+and `verify` and changed-line mutation tests before a push. To skip the last:
 `HK_SKIP_STEPS=mutants-rust git push`.
 
 Each workflow in `.github/workflows/` runs when the files it depends on change.
 `ci-repo.yml` always runs. Only CI covers Swift and the machine-specific SIMD
 paths.
+
+## File sizes
+
+`mise run check:size` fails if a hand-written file has more than 1000 lines, more
+than 500 lines of code that isn't tests, or, for Markdown, more than 500 lines.
+It checks staged files before a commit and the whole repository in CI.
 
 ## When something fails
 

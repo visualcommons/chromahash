@@ -43,7 +43,6 @@ let package = Package(
     products: [
         .library(name: "ChromaHash", targets: ["ChromaHash"]),
         .executable(name: "ChromaHashCLI", targets: ["ChromaHashCLI"]),
-        .executable(name: "ChromaHashBatchBench", targets: ["ChromaHashBatchBench"]),
     ],
     targets: [
         // The Rust core's UniFFI scaffolding: static lib + C header/modulemap.
@@ -64,11 +63,6 @@ let package = Package(
             name: "ChromaHashCLI",
             dependencies: ["ChromaHash"],
             path: "swift/Sources/ChromaHashCLI"
-        ),
-        .executableTarget(
-            name: "ChromaHashBatchBench",
-            dependencies: ["ChromaHash"],
-            path: "swift/Sources/ChromaHashBatchBench"
         ),
         .testTarget(
             name: "ChromaHashTests",
