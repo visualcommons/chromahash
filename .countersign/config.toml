@@ -20,3 +20,16 @@ paths = [
   "rust/src/header.rs",
   "rust/src/header/**",
 ]
+
+# The arithmetic that has to give the same result on every machine, and the
+# colour maths built on it.
+[scope.color-math]
+paths = [
+  "rust/src/math_utils.rs",
+  "rust/src/transfer.rs",
+  "rust/src/color.rs",
+]
+
+# Turns any picture into a hash.
+[scope.encoder]
+paths = ["rust/src/encode/**"]
