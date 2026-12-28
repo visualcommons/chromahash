@@ -118,6 +118,13 @@ function againstFixedSize(
   return { edge: best.edge, at32: compare(at32Difference) };
 }
 
+/** Whether some codec fits the arm's size on every picture. */
+export function hasRival(corpus: readonly ImageScores[], arm: string): boolean {
+  return Object.keys(corpus[0]?.scores ?? {}).some(
+    (k) => k.endsWith(`<= ${arm}`) && corpus.every((s) => s.scores[k] !== null),
+  );
+}
+
 export function judge(corpus: readonly ImageScores[], arm: string): ArmReport {
   const tier = arm.split(",")[0] ?? arm;
   const rivals = Object.keys(corpus[0]?.scores ?? {}).filter((k) =>
@@ -185,6 +192,10 @@ if (process.argv[1] === import.meta.filename) {
       (k) => !k.includes("<="),
     );
     for (const arm of arms) {
+      if (!hasRival(corpus, arm)) {
+        console.log(`${arm}: no codec makes a file this small`);
+        continue;
+      }
       const r = judge(corpus, arm);
       const [e16, e32, e64] = r.blurred as [Comparison, Comparison, Comparison];
       console.log(

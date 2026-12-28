@@ -17,12 +17,12 @@ export interface Raster {
   height: number;
 }
 
-const LINEAR = Float64Array.from({ length: 256 }, (_, i) => {
+export const LINEAR = Float64Array.from({ length: 256 }, (_, i) => {
   const v = i / 255;
   return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 });
 
-function toSrgb8(linear: number): number {
+export function toSrgb8(linear: number): number {
   const v =
     linear <= 0.0031308 ? 12.92 * linear : 1.055 * linear ** (1 / 2.4) - 0.055;
   return Math.round(255 * Math.min(1, Math.max(0, v)));
@@ -37,7 +37,11 @@ export function shrink(src: Raster, longEdge: number): Raster {
   if (k >= 1) return src;
   const width = Math.max(1, Math.round(src.width * k));
   const height = Math.max(1, Math.round(src.height * k));
+  return averageTo(src, width, height);
+}
 
+/** Average a raster in linear light onto a grid no larger than itself. */
+export function averageTo(src: Raster, width: number, height: number): Raster {
   const rows = new Float64Array(width * src.height * 3);
   for (let x = 0; x < width; x++) {
     const from = (x * src.width) / width;
@@ -169,7 +173,7 @@ const STRUCTURE_EDGE = 256;
 const STRUCTURE_REACH = 16;
 
 /** Minimum and maximum over a sliding window of one line, in linear time. */
-function slidingRange(
+export function slidingRange(
   line: Float64Array,
   reach: number,
 ): [Float64Array, Float64Array] {

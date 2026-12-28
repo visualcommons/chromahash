@@ -5,7 +5,9 @@
  * judged at its natural size, and a codec picks the size and quality that suit
  * each picture among the files that fit the tier's bytes.
  *
- *   node dist/lqip/score.js --corpus photo|graphic --split tune[,tune2][,sealed4]
+ *   node dist/lqip/score.js --corpus photo|graphic
+ *                           --split tune[,tune2][,sealed4]
+ *                                   [,everyday][,everyday-sealed]
  *                           --shard I/N --out FILE [--max-images N]
  */
 
@@ -16,6 +18,7 @@ import { decodeViaRust, encodeViaRust } from "../adapters/chromahash.ts";
 import { ensurePins, pinPath, pins } from "../corpus.ts";
 import { loadImage } from "../image-loader.ts";
 import { localFile, sealedImages } from "./draw.ts";
+import { everydayFile, everydayImages } from "./everyday.ts";
 import {
   type Raster,
   blurredDeltaE,
@@ -235,6 +238,12 @@ async function filesOf(
         if (d.content !== content) continue;
         files.push({ file: localFile(d), name: `${d.kind}/${d.title}` });
       }
+    } else if (split === "everyday" || split === "everyday-sealed") {
+      const half = split === "everyday" ? "tune" : "sealed";
+      for (const d of await everydayImages(half)) {
+        if (d.content !== content) continue;
+        files.push({ file: everydayFile(d), name: `${d.kind}/${d.title}` });
+      }
     } else if (split === "tune" || split === "tune2") {
       for (const set of sets) {
         const wanted = pins(set).filter((p) => p.split === split);
@@ -247,7 +256,9 @@ async function filesOf(
         }
       }
     } else {
-      throw new Error("--split takes tune, tune2 or sealed4");
+      throw new Error(
+        "--split takes tune, tune2, sealed4, everyday or everyday-sealed",
+      );
     }
   }
   return files;

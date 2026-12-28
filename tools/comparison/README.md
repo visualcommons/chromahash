@@ -28,6 +28,7 @@ SHA-256 digest. A download that does not match is refused.
 | `alpha` | 23 cut-outs with transparency | Cut-outs & graphics |
 | `graphic` | 16 screenshots, charts, logos and drawings | Cut-outs & graphics |
 | `sealed4` | 72 photographs and 72 graphics that decided the tiers | not shown |
+| `everyday` | 224 photographs and 96 graphics like those in ordinary photo libraries, half of them sealed until the test in `experiments/everyday` | not shown |
 | generated | gradients, solid colours, odd shapes, wide gamuts | Synthetic tests |
 
 The synthetic pictures show what a format can represent. **Don't rank formats by

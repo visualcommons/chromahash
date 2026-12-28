@@ -1,0 +1,84 @@
+amends "../Template.pkl"
+
+import "../Corpora.pkl"
+
+question = "Is every placeholder acceptable for the pictures ordinary people keep?"
+
+status = "frozen"
+
+arms {
+  new { name = "tier 0"; tier = 0 }
+  new { name = "tier 1"; tier = 1 }
+  new { name = "tier 2"; tier = 2 }
+}
+
+rivals { "webp"; "avif"; "jpeg" }
+
+corpora {
+  new { split = Corpora.everydayPhotoTune; role = "tune" }
+  new { split = Corpora.everydayGraphicTune; role = "tune" }
+  new { split = Corpora.everydayPhotoSealed; role = "gate" }
+  new { split = Corpora.everydayGraphicSealed; role = "gate" }
+}
+
+metrics {
+  new {
+    name = "tint"
+    better = "lower"
+    measures =
+      "Invented colour: how far the 99th worst percentile of decoded pixels lies outside every blend of the original's colours within 8 decoded pixels, in CIELAB, divided by 1 + 0.045 C* as CIE94 does. Blurred spread within that distance is free."
+  }
+  new {
+    name = "ripple"
+    better = "lower"
+    measures =
+      "The same for lightness: how far L* leaves the range the original holds within 8 decoded pixels."
+  }
+  new {
+    name = "overall"
+    better = "lower"
+    measures =
+      "CIEDE2000 between the two pictures' average CIELAB colours. Average light was tried on the tuning pictures and dropped: an encoder that matched it turned dark backgrounds grey."
+  }
+  new {
+    name = "shapes"
+    better = "higher"
+    measures = "Correlation of L* on a 16 px grid. Reported: below 0.7 the main shapes are lost."
+  }
+  new {
+    name = "contrast"
+    better = "higher"
+    measures =
+      "Spread of L* on a 16 px grid relative to the original's. Reported: below 0.3 the result is nearly blank."
+  }
+  new {
+    name = "blurred ΔE00"
+    better = "lower"
+    measures =
+      "Mean CIEDE2000 after both pictures are averaged down to 32 px, against the best WebP, AVIF or JPEG file of no more bytes. Reported: tier 2 only, because no such file is as small as the others."
+  }
+}
+
+criteria {
+  new {
+    rule = "No picture has a tint above 5."
+    because =
+      "A colour that is not in the picture is wrong, not blurry, so one is too many. About 5 is where a difference is seen at a glance in a small area."
+  }
+  new {
+    rule = "No picture has a ripple above 3."
+    because =
+      "Bands and halos on a plain sky or a white page look like a broken image. The eye is more sensitive to lightness than to colour in smooth areas, so the limit is lower."
+  }
+  new {
+    rule = "No picture has an overall difference above 5."
+    because =
+      "The placeholder is replaced by the picture in the same spot. A larger jump in colour or brightness is seen as a flash."
+  }
+}
+
+/// For the comparison with other formats. The criteria use none: every single
+/// picture must pass.
+statistics {}
+
+command = "mise run experiment everyday"

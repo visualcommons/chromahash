@@ -114,12 +114,12 @@ export interface DrawnImage {
   third?: "smooth" | "medium" | "sharp";
 }
 
-const order = (title: string) =>
-  createHash("sha256").update(`${SEED}:${title}`).digest("hex");
-const sleep = (seconds: number) =>
+const order = (title: string, seed: string) =>
+  createHash("sha256").update(`${seed}:${title}`).digest("hex");
+export const sleep = (seconds: number) =>
   new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 
-function refusal(
+function sealed4Refusal(
   content: DrawnImage["content"],
   f: CommonsFacts,
 ): string | null {
@@ -177,18 +177,27 @@ async function categoryFiles(category: string): Promise<string[]> {
   return titles;
 }
 
+/** What one kind of picture is drawn from, and what it may not contain. */
+export interface Pool {
+  content: DrawnImage["content"];
+  kind: string;
+  categories: readonly string[];
+  want: number;
+  seed: string;
+  refusal: (f: CommonsFacts) => string | null;
+}
+
 /** Admitted images of one kind, taken from its categories in turn. */
-async function pool(
-  content: DrawnImage["content"],
-  kind: string,
-  categories: readonly string[],
-  want: number,
+export async function pool(
+  { content, kind, categories, want, seed, refusal }: Pool,
   seen: { titles: Set<string>; authors: Set<string> },
 ): Promise<DrawnImage[]> {
   const lists: string[][] = [];
   for (const category of categories) {
     const titles = await categoryFiles(category);
-    lists.push(titles.sort((a, b) => (order(a) < order(b) ? -1 : 1)));
+    lists.push(
+      titles.sort((a, b) => (order(a, seed) < order(b, seed) ? -1 : 1)),
+    );
   }
   const taken: DrawnImage[] = [];
   const quota = Math.ceil(want / categories.length);
@@ -203,7 +212,7 @@ async function pool(
         const admitted = admit(facts.get(title));
         if ("reason" in admitted) continue;
         const f = admitted.facts;
-        if (refusal(content, f) !== null) continue;
+        if (refusal(f) !== null) continue;
         if (seen.titles.has(f.title) || seen.authors.has(f.author)) continue;
         seen.titles.add(f.title);
         seen.authors.add(f.author);
@@ -268,17 +277,19 @@ async function facts(out: string): Promise<void> {
   ];
   for (const { content, kind, categories, want } of kinds) {
     if (drawn.some((d) => d.kind === kind)) continue;
-    drawn.push(...(await pool(content, kind, categories, want, seen)));
+    const refusal = (f: CommonsFacts) => sealed4Refusal(content, f);
+    const from = { content, kind, categories, want, seed: SEED, refusal };
+    drawn.push(...(await pool(from, seen)));
     save();
     console.log(`${kind}: ${drawn.length} so far`);
   }
 }
 
-/** Where Wikimedia serves the {@link THUMB_WIDTH} px version of a file. */
-export function thumbnailUrl(url: string): string {
+/** Where Wikimedia serves a file scaled to `width`, one of its fixed sizes. */
+export function thumbnailUrl(url: string, width = THUMB_WIDTH): string {
   const name = path.posix.basename(url);
   const base = url.replace("/commons/", "/commons/thumb/");
-  return `${base}/${THUMB_WIDTH}px-${name}`;
+  return `${base}/${width}px-${name}`;
 }
 
 /** The committed list of sealed images. */
@@ -336,7 +347,7 @@ async function choose(file: string): Promise<void> {
   const picks = (["smooth", "medium", "sharp"] as const).flatMap((third, i) =>
     ranked
       .slice(Math.round(i * size), Math.round((i + 1) * size))
-      .sort((a, b) => (order(a.title) < order(b.title) ? -1 : 1))
+      .sort((a, b) => (order(a.title, SEED) < order(b.title, SEED) ? -1 : 1))
       .slice(0, PER_PHOTO_THIRD)
       .map((p) => ({ ...p, third })),
   );
