@@ -394,7 +394,7 @@ fn from_bytes_rejects_a_malformed_header() {
     reject(&reserved_tier, "reserved tier code");
 
     let mut bad_version = valid.clone();
-    bad_version[0] |= 0b0000_0001;
+    bad_version[0] &= !0b0000_0111; // version 0, which only tier 0 still reads
     reject(&bad_version, "unsupported version");
 }
 

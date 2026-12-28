@@ -397,8 +397,9 @@ fn from_bytes_status_follows_the_core_for_every_header_and_length() {
             }
         }
     }
-    // One length per (tier, alpha flag): the sweep reached every acceptance.
-    assert_eq!(accepted, OPAQUE_LEN.len() + ALPHA_LEN.len());
+    // One length per (tier, alpha flag), and two more for tier 0, which is also
+    // read under version 0: the sweep reached every acceptance.
+    assert_eq!(accepted, OPAQUE_LEN.len() + ALPHA_LEN.len() + 2);
 }
 
 // ─── output capacity ──────────────────────────────────────────────────────────
