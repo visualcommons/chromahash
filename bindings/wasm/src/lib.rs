@@ -9,7 +9,7 @@
 //! core's worker pool without `SharedArrayBuffer` + COOP/COEP, so the TypeScript
 //! layer implements `encodeBatch` by looping this single-image `encode`.
 
-use chromahash::{ChromaHash as CoreHash, Gamut as CoreGamut, MAX_TIER};
+use chromahash::{ChromaHash as CoreHash, Gamut as CoreGamut, OutputGamut, MAX_TIER};
 use wasm_bindgen::prelude::*;
 
 // ─── quality tiers ────────────────────────────────────────────────────────────
@@ -69,7 +69,7 @@ fn check_encode_args(w: u32, h: u32, rgba_len: usize, quality: u8) -> Result<(),
     Ok(())
 }
 
-/// Source/target color space. Mirrors [`chromahash::Gamut`].
+/// Source or output color space. Mirrors [`chromahash::Gamut`].
 #[wasm_bindgen]
 #[derive(Debug, Clone, Copy)]
 pub enum Gamut {
@@ -92,7 +92,12 @@ impl From<Gamut> for CoreGamut {
     }
 }
 
-/// A decoded RGBA image (≤ 32×32 px). `rgba` is row-major, 4 bytes/pixel
+/// The gamut to render into, or an error naming one that is only a source.
+fn output_gamut(g: Gamut) -> Result<OutputGamut, JsError> {
+    OutputGamut::try_from(CoreGamut::from(g)).map_err(|e| JsError::new(&e.to_string()))
+}
+
+/// A decoded RGBA image, at most 64 px on each side. `rgba` is row-major, 4 bytes/pixel
 /// (R, G, B, A) and crosses to JS as a `Uint8Array`.
 #[wasm_bindgen]
 pub struct DecodeResult {
@@ -101,6 +106,16 @@ pub struct DecodeResult {
     #[wasm_bindgen(readonly)]
     pub height: u32,
     rgba: Vec<u8>,
+}
+
+impl From<(u32, u32, Vec<u8>)> for DecodeResult {
+    fn from((width, height, rgba): (u32, u32, Vec<u8>)) -> Self {
+        Self {
+            width,
+            height,
+            rgba,
+        }
+    }
 }
 
 #[wasm_bindgen]
@@ -156,38 +171,35 @@ impl ChromaHash {
         Ok(ChromaHash { inner })
     }
 
-    /// Decode into an sRGB RGBA image (≤ 32×32 px).
+    /// Decode into an sRGB RGBA image, at most 32 px on each side, or 64 at the
+    /// highest tier.
     pub fn decode(&self) -> DecodeResult {
-        self.decode_to(Gamut::Srgb)
+        self.inner.decode().into()
     }
 
-    /// Decode into an RGBA image in the given output gamut (sRGB / Display P3 /
-    /// Adobe RGB; others fall back to sRGB).
+    /// Decode into an RGBA image in the given output gamut: sRGB, Display P3 or
+    /// Adobe RGB. Throws for any other.
     #[wasm_bindgen(js_name = decodeTo)]
-    pub fn decode_to(&self, output: Gamut) -> DecodeResult {
-        let (width, height, rgba) = self.inner.decode_to(output.into());
-        DecodeResult {
-            width,
-            height,
-            rgba,
-        }
+    pub fn decode_to(&self, output: Gamut) -> Result<DecodeResult, JsError> {
+        Ok(self.inner.decode_to(output_gamut(output)?).into())
     }
 
     /// Decode into an sRGB RGBA image, capped at the given maximum dimensions.
     #[wasm_bindgen(js_name = decodeCapped)]
     pub fn decode_capped(&self, max_w: u32, max_h: u32) -> DecodeResult {
-        self.decode_capped_to(max_w, max_h, Gamut::Srgb)
+        self.inner.decode_capped(max_w, max_h).into()
     }
 
     /// Capped decode (see `decodeCapped`) in the given output gamut.
     #[wasm_bindgen(js_name = decodeCappedTo)]
-    pub fn decode_capped_to(&self, max_w: u32, max_h: u32, output: Gamut) -> DecodeResult {
-        let (width, height, rgba) = self.inner.decode_capped_to(max_w, max_h, output.into());
-        DecodeResult {
-            width,
-            height,
-            rgba,
-        }
+    pub fn decode_capped_to(
+        &self,
+        max_w: u32,
+        max_h: u32,
+        output: Gamut,
+    ) -> Result<DecodeResult, JsError> {
+        let output = output_gamut(output)?;
+        Ok(self.inner.decode_capped_to(max_w, max_h, output).into())
     }
 
     /// Extract the average color without a full decode, as `[r, g, b, a]`.

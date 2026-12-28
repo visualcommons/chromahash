@@ -2,7 +2,7 @@
 
 use std::sync::OnceLock;
 
-use crate::constants::Gamut;
+use crate::constants::OutputGamut;
 use crate::math_utils::{clamp01, round_half_away_from_zero};
 use crate::transfer::{adobe_rgb_gamma, srgb_gamma};
 
@@ -20,10 +20,10 @@ impl GammaTable {
     }
 
     /// The table for an output gamut, built once per curve.
-    pub fn shared(output: Gamut) -> &'static Self {
+    pub fn shared(output: OutputGamut) -> &'static Self {
         static SRGB: OnceLock<GammaTable> = OnceLock::new();
         static ADOBE: OnceLock<GammaTable> = OnceLock::new();
-        if output.output_uses_adobe_gamma() {
+        if output.uses_adobe_gamma() {
             ADOBE.get_or_init(|| Self::build(adobe_rgb_gamma))
         } else {
             SRGB.get_or_init(|| Self::build(srgb_gamma))

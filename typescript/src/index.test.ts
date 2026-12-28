@@ -17,7 +17,7 @@ import {
   MAX_TIER,
   init,
 } from "./index.ts";
-import type { Gamut } from "./index.ts";
+import type { Gamut, OutputGamut } from "./index.ts";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const specDir = resolve(currentDir, "../../spec/test-vectors");
@@ -188,6 +188,48 @@ describe("integration decode capped", () => {
       }
     });
   }
+});
+
+interface DecodeToVector {
+  name: string;
+  input: {
+    hash: number[];
+    output: OutputGamut;
+    max_width?: number;
+    max_height?: number;
+  };
+  expected: { width: number; height: number; rgba: number[] };
+}
+
+describe("integration decode to", () => {
+  for (const vec of loadVectors<DecodeToVector[]>(
+    "integration-decode-to.json",
+  )) {
+    it(`decode to ${vec.name}`, () => {
+      const ch = ChromaHash.fromBytes(new Uint8Array(vec.input.hash));
+      const { output, max_width: maxW, max_height: maxH } = vec.input;
+      // Without a limit, the render has the natural size.
+      const out =
+        maxW === undefined || maxH === undefined
+          ? ch.decodeTo(output)
+          : ch.decodeCappedTo(maxW, maxH, output);
+      assert.equal(out.w, vec.expected.width, "width mismatch");
+      assert.equal(out.h, vec.expected.height, "height mismatch");
+      assert.deepEqual([...out.rgba], vec.expected.rgba);
+    });
+  }
+
+  it("rejects a gamut that is only a source", () => {
+    const ch = ChromaHash.encode(4, 4, new Uint8Array(64).fill(128), "sRGB");
+    for (const gamut of ["BT.2020", "ProPhoto RGB"] as string[]) {
+      const output = gamut as OutputGamut;
+      assert.throws(() => ch.decodeTo(output), /not an output gamut/);
+      assert.throws(
+        () => ch.decodeCappedTo(8, 8, output),
+        /not an output gamut/,
+      );
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------

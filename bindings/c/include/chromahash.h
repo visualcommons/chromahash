@@ -57,7 +57,8 @@ enum ChromaHashStatus
      * The bytes are not a valid ChromaHash (bad version, tier, reserved bit,
      * or the length does not match the self-describing header), or an
      * argument is out of range (a quality tier above `CHROMAHASH_MAX_TIER`, or
-     * a gamut no `CHROMA_HASH_GAMUT_*` constant names).
+     * a gamut no `CHROMA_HASH_GAMUT_*` constant names or, for a decode, one a
+     * hash can't be rendered into).
      */
     CHROMA_HASH_STATUS_INVALID_DATA = 5,
 };
@@ -81,7 +82,7 @@ typedef struct ChromaHash ChromaHash;
 typedef struct ChromaHashBatchEncoder ChromaHashBatchEncoder;
 
 /**
- * Source/target color space: one of the `CHROMA_HASH_GAMUT_*` constants, which
+ * Source or output color space: one of the `CHROMA_HASH_GAMUT_*` constants, which
  * mirror [`chromahash::Gamut`]. Any other value is rejected with
  * [`ChromaHashStatus::InvalidData`].
  *
@@ -103,8 +104,8 @@ typedef struct {
 } ChromaHashColor;
 
 /**
- * A decoded RGBA image (≤ 32×32 px). `rgba` is library-owned and row-major,
- * 4 bytes/pixel (R, G, B, A); release the whole struct with
+ * A decoded RGBA image, at most 64 px on each side. `rgba` is library-owned and
+ * row-major, 4 bytes/pixel (R, G, B, A); release the whole struct with
  * [`chromahash_image_free`].
  */
 typedef struct {
@@ -201,8 +202,8 @@ ChromaHashStatus chromahash_encode(uint32_t width,
 
 /**
  * Encode an RGBA image at an explicit quality tier (`0..=2`, ordered by
- * quality; `1` is the 32-byte default and `0` the 21-byte compact tier, each
- * higher code ~4× larger). Rejects an out-of-range tier, or a gamut no
+ * quality; `0` is the 21-byte compact tier, `1` the 32-byte default and `2` the
+ * 108-byte one). Rejects an out-of-range tier, or a gamut no
  * `CHROMA_HASH_GAMUT_*` constant names, with
  * [`ChromaHashStatus::InvalidData`]. On success `*out_hash` receives a new
  * handle to free with [`chromahash_free`].
@@ -248,15 +249,16 @@ ChromaHashStatus chromahash_as_bytes(const ChromaHash *hash, uint8_t *out_buf, s
 ChromaHashStatus chromahash_average_color(const ChromaHash *hash, ChromaHashColor *out_color);
 
 /**
- * Decode into an sRGB RGBA image (≤ 32×32 px). `*out_image` receives a library-owned
- * image to release with [`chromahash_image_free`].
+ * Decode into an sRGB RGBA image, at most 32 px on each side, or 64 at the
+ * highest tier. `*out_image` receives a library-owned image to release with
+ * [`chromahash_image_free`].
  */
 ChromaHashStatus chromahash_decode(const ChromaHash *hash, ChromaHashImage *out_image);
 
 /**
- * Decode into an RGBA image in the given output gamut (sRGB / Display P3 /
- * Adobe RGB; BT.2020 and ProPhoto RGB fall back to sRGB). Rejects a gamut no
- * `CHROMA_HASH_GAMUT_*` constant names with [`ChromaHashStatus::InvalidData`].
+ * Decode into an RGBA image in the given output gamut: sRGB, Display P3 or
+ * Adobe RGB. Rejects any other, BT.2020 and ProPhoto RGB included, with
+ * [`ChromaHashStatus::InvalidData`].
  * `*out_image` receives a library-owned image to release with
  * [`chromahash_image_free`].
  */

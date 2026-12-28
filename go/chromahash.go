@@ -23,7 +23,7 @@ import (
 	"unsafe"
 )
 
-// Tier codes, ordered by quality (spec §2.5). Codes 5..=7 are reserved.
+// Tier codes, ordered by quality (spec §2.5). Codes 3..=7 are reserved.
 const (
 	// CompactTier is the 21-byte compact tier — the smallest and lowest
 	// fidelity, rendered at DefaultTier's resolution.
@@ -185,12 +185,10 @@ func (ch ChromaHash) Decode() (int, int, []byte) {
 }
 
 // DecodeTo decodes the ChromaHash into an RGBA image in the given output gamut
-// (GamutSRGB / GamutDisplayP3 / GamutAdobeRGB; others fall back to sRGB).
+// (GamutSRGB, GamutDisplayP3 or GamutAdobeRGB), and panics for any other.
 // Returns width, height, and RGBA pixel data.
 func (ch ChromaHash) DecodeTo(output Gamut) (int, int, []byte) {
-	if !output.valid() {
-		panic("chromahash: unknown gamut")
-	}
+	output.mustRender()
 	handle := ch.handle()
 	defer C.chromahash_free(handle)
 	var img C.ChromaHashImage
@@ -206,11 +204,10 @@ func (ch ChromaHash) DecodeCapped(maxW, maxH int) (int, int, []byte) {
 	return ch.DecodeCappedTo(maxW, maxH, GamutSRGB)
 }
 
-// DecodeCappedTo decodes (see DecodeCapped) in the given output gamut.
+// DecodeCappedTo decodes (see DecodeCapped) in the given output gamut, with
+// the same choice as DecodeTo.
 func (ch ChromaHash) DecodeCappedTo(maxW, maxH int, output Gamut) (int, int, []byte) {
-	if !output.valid() {
-		panic("chromahash: unknown gamut")
-	}
+	output.mustRender()
 	handle := ch.handle()
 	defer C.chromahash_free(handle)
 	var img C.ChromaHashImage

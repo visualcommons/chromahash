@@ -26,6 +26,7 @@ import initWasm, {
   Gamut as WasmGamut,
   type InitInput,
 } from "../wasm/chromahash_wasm.js";
+import { type OutputGamut, assertOutputGamut } from "./color.ts";
 import { assertHash, isVersionSupported, readTier } from "./header.ts";
 
 /** Source color space. */
@@ -155,11 +156,12 @@ export class ChromaHash {
 
   /**
    * Decode a ChromaHash into an RGBA image in the given output gamut
-   * (`sRGB`, `Display P3`, or `Adobe RGB` — others fall back to sRGB).
+   * (`sRGB`, `Display P3`, or `Adobe RGB`; any other throws).
    * Wide-gamut colors render at full saturation on a matching display.
    */
-  decodeTo(output: Gamut): { w: number; h: number; rgba: Uint8Array } {
+  decodeTo(output: OutputGamut): { w: number; h: number; rgba: Uint8Array } {
     ensureReady();
+    assertOutputGamut(output);
     const handle = WasmHash.fromBytes(this.hash);
     try {
       const r = handle.decodeTo(GAMUT_TO_WASM[output]);
@@ -188,9 +190,10 @@ export class ChromaHash {
   decodeCappedTo(
     maxWidth: number,
     maxHeight: number,
-    output: Gamut,
+    output: OutputGamut,
   ): { w: number; h: number; rgba: Uint8Array } {
     ensureReady();
+    assertOutputGamut(output);
     const handle = WasmHash.fromBytes(this.hash);
     try {
       const r = handle.decodeCappedTo(
@@ -260,5 +263,6 @@ export {
   DEFAULT_TIER,
   MAX_TIER,
 } from "./header.ts";
+export type { OutputGamut } from "./color.ts";
 export { BatchEncoder } from "./batch.ts";
 export type { ImageInput } from "./batch.ts";

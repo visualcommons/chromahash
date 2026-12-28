@@ -10,7 +10,7 @@
 //! deliberate, reviewed act (`cargo test -- --ignored generate_test_vectors`);
 //! absent that, encode/decode output must reproduce them exactly.
 
-use chromahash::{BatchEncoder, ChromaHash, Gamut, ImageInput};
+use chromahash::{BatchEncoder, ChromaHash, Gamut, ImageInput, OutputGamut};
 use serde_json::Value;
 use std::sync::Arc;
 
@@ -25,6 +25,10 @@ const DECODE_VECTORS: &str = include_str!(concat!(
 const DECODE_CAPPED_VECTORS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../spec/test-vectors/integration-decode-capped.json"
+));
+const DECODE_TO_VECTORS: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../spec/test-vectors/integration-decode-to.json"
 ));
 const VALIDATE_VECTORS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -146,6 +150,39 @@ fn integration_decode_capped_vectors() {
             h as u64,
             expected["height"].as_u64().expect("height"),
             "{name}: height mismatch"
+        );
+        assert_eq!(rgba, bytes(&expected["rgba"]), "{name}: rgba mismatch");
+    }
+}
+
+#[test]
+fn integration_decode_to_vectors() {
+    let cases: Value = serde_json::from_str(DECODE_TO_VECTORS).expect("parse decode-to vectors");
+    let cases = cases.as_array().expect("decode-to vectors: an array");
+    assert!(!cases.is_empty(), "no decode-to vectors found");
+
+    for case in cases {
+        let name = case["name"].as_str().unwrap_or("<unnamed>");
+        let input = &case["input"];
+        let hash = hash_from_bytes(&input["hash"]);
+        let gamut = gamut_from_str(input["output"].as_str().expect("output"));
+        let output = OutputGamut::try_from(gamut).expect("an output gamut");
+        // Without a limit, the render has the natural size.
+        let (w, h, rgba) = match input.get("max_width") {
+            None => hash.decode_to(output),
+            Some(max_w) => hash.decode_capped_to(
+                max_w.as_u64().expect("max_width") as u32,
+                input["max_height"].as_u64().expect("max_height") as u32,
+                output,
+            ),
+        };
+
+        let expected = &case["expected"];
+        assert_eq!(Some(w as u64), expected["width"].as_u64(), "{name}: width");
+        assert_eq!(
+            Some(h as u64),
+            expected["height"].as_u64(),
+            "{name}: height"
         );
         assert_eq!(rgba, bytes(&expected["rgba"]), "{name}: rgba mismatch");
     }

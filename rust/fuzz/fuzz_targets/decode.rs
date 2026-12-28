@@ -5,7 +5,7 @@
 //! so this reaches codes no encoder writes.
 #![no_main]
 
-use chromahash::{ChromaHash, Gamut};
+use chromahash::{ChromaHash, OutputGamut};
 use chromahash_fuzz::{DecodeInput, check_natural, check_raster};
 use libfuzzer_sys::fuzz_target;
 
@@ -24,7 +24,7 @@ fuzz_target!(|data: &[u8]| {
     check_natural(&hash, nw, nh, &natural);
 
     // `decode` is `decode_to(Srgb)`.
-    let srgb = hash.decode_to(Gamut::Srgb);
+    let srgb = hash.decode_to(OutputGamut::Srgb);
     assert_eq!(srgb, (nw, nh, natural), "decode != decode_to(Srgb)");
 
     let (gw, gh, in_gamut) = hash.decode_to(input.gamut);

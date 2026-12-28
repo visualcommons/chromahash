@@ -6,7 +6,7 @@
 
 use chromahash_uniffi::{
     BatchEncoder, COMPACT_TIER, ChromaHash, ChromaHashError, DEFAULT_TIER, Gamut, ImageInput,
-    MAX_TIER, compact_tier, default_tier, format_version, max_tier,
+    MAX_TIER, OutputGamut, compact_tier, default_tier, format_version, max_tier,
 };
 use serde_json::Value;
 
@@ -21,6 +21,10 @@ const DECODE_VECTORS: &str = include_str!(concat!(
 const DECODE_CAPPED_VECTORS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../spec/test-vectors/integration-decode-capped.json"
+));
+const DECODE_TO_VECTORS: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../spec/test-vectors/integration-decode-to.json"
 ));
 
 /// Map a spec-vector gamut string to the binding's `Gamut` enum.
@@ -370,5 +374,52 @@ fn integration_decode_capped_vectors() {
             "{name}: rgba mismatch"
         );
         assert!(result.width as u32 <= max_w && result.height as u32 <= max_h);
+    }
+}
+
+/// `OutputGamut` has no variant for a gamut that is only a source, so asking for
+/// one does not compile and needs no test.
+#[test]
+fn integration_decode_to_vectors() {
+    let cases: Value = serde_json::from_str(DECODE_TO_VECTORS).expect("parse decode-to vectors");
+    let cases = cases.as_array().expect("decode-to vectors: an array");
+    assert!(!cases.is_empty(), "no decode-to vectors found");
+
+    for case in cases {
+        let name = case["name"].as_str().unwrap_or("<unnamed>");
+        let input = &case["input"];
+        let output = match input["output"].as_str().expect("output") {
+            "Display P3" => OutputGamut::DisplayP3,
+            "Adobe RGB" => OutputGamut::AdobeRgb,
+            other => panic!("{name}: unexpected output gamut {other:?}"),
+        };
+        // Without a limit, the render has the natural size.
+        let limit = input.get("max_width").map(|w| {
+            let h = &input["max_height"];
+            (w.as_u64().unwrap() as u32, h.as_u64().unwrap() as u32)
+        });
+        let hash = ChromaHash::from_bytes(bytes(&input["hash"]).into())
+            .unwrap_or_else(|e| panic!("{name}: from_bytes rejected a spec-vector hash: {e}"));
+        let result = match limit {
+            None => hash.decode_to(output),
+            Some((w, h)) => hash.decode_capped_to(w, h, output),
+        };
+
+        let expected = &case["expected"];
+        assert_eq!(
+            Some(result.width as u64),
+            expected["width"].as_u64(),
+            "{name}: width"
+        );
+        assert_eq!(
+            Some(result.height as u64),
+            expected["height"].as_u64(),
+            "{name}: height"
+        );
+        assert_eq!(
+            result.rgba,
+            bytes(&expected["rgba"]),
+            "{name}: rgba mismatch"
+        );
     }
 }

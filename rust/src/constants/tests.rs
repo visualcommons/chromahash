@@ -62,14 +62,12 @@ fn output_inverse_matrices_invert_their_m1() {
 fn output_gamut_selectors_resolve() {
     // sRGB / P3 / Adobe are real output gamuts; BT.2020 / ProPhoto fall back
     // to sRGB (no clean SDR display inverse).
-    assert_eq!(*Gamut::Srgb.m1_inv_matrix(), M1_INV_SRGB);
-    assert_eq!(*Gamut::DisplayP3.m1_inv_matrix(), M1_INV_DISPLAY_P3);
-    assert_eq!(*Gamut::AdobeRgb.m1_inv_matrix(), M1_INV_ADOBE_RGB);
-    assert_eq!(*Gamut::Bt2020.m1_inv_matrix(), M1_INV_SRGB);
-    assert_eq!(*Gamut::ProPhotoRgb.m1_inv_matrix(), M1_INV_SRGB);
-    assert!(Gamut::AdobeRgb.output_uses_adobe_gamma());
-    assert!(!Gamut::DisplayP3.output_uses_adobe_gamma());
-    assert!(!Gamut::Srgb.output_uses_adobe_gamma());
+    assert_eq!(*OutputGamut::Srgb.m1_inv_matrix(), M1_INV_SRGB);
+    assert_eq!(*OutputGamut::DisplayP3.m1_inv_matrix(), M1_INV_DISPLAY_P3);
+    assert_eq!(*OutputGamut::AdobeRgb.m1_inv_matrix(), M1_INV_ADOBE_RGB);
+    assert!(OutputGamut::AdobeRgb.uses_adobe_gamma());
+    assert!(!OutputGamut::DisplayP3.uses_adobe_gamma());
+    assert!(!OutputGamut::Srgb.uses_adobe_gamma());
 }
 
 #[test]
@@ -114,4 +112,17 @@ fn codes_above_the_top_tier_are_reserved() {
     let valid: Vec<u8> = (0..=255).filter(|&t| is_valid_tier(t)).collect();
     assert_eq!(valid, [COMPACT_TIER, DEFAULT_TIER, MAX_TIER]);
     assert_eq!([0, 1, 2].map(render_level), [0, 0, 1]);
+}
+
+#[test]
+fn only_display_gamuts_are_output_gamuts() {
+    use OutputGamut as Out;
+    assert_eq!(Out::try_from(Gamut::Srgb), Ok(Out::Srgb));
+    assert_eq!(Out::try_from(Gamut::DisplayP3), Ok(Out::DisplayP3));
+    assert_eq!(Out::try_from(Gamut::AdobeRgb), Ok(Out::AdobeRgb));
+    for source in [Gamut::Bt2020, Gamut::ProPhotoRgb] {
+        let error = Out::try_from(source).unwrap_err();
+        assert_eq!(error, UnsupportedOutputGamut(source));
+        assert!(error.to_string().starts_with(&format!("{source:?} is not")));
+    }
 }

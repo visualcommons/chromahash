@@ -28,6 +28,19 @@ pub fn gradient_image(w: u32, h: u32) -> Vec<u8> {
     rgba
 }
 
+/// From the greenest to the reddest colour of the source, over a green that
+/// falls. In a wide gamut, most of it lies outside sRGB.
+pub fn vivid_ramp(w: u32, h: u32) -> Vec<u8> {
+    let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let t = (x * 255 / (w - 1).max(1)) as u8;
+            rgba.extend_from_slice(&[t, 255 - t, (y * 60 / h) as u8, 255]);
+        }
+    }
+    rgba
+}
+
 /// Red→blue gradient along the long axis of a 1-px-wide/tall strip.
 pub fn strip_gradient(w: u32, h: u32) -> Vec<u8> {
     let n = (w * h) as usize;

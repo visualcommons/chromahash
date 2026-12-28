@@ -19,3 +19,15 @@ const (
 func (g Gamut) valid() bool {
 	return g >= GamutSRGB && g <= GamutProPhotoRGB
 }
+
+// mustRender panics unless a hash can be rendered into g. BT.2020 and ProPhoto
+// RGB are sources only, and rendering them as sRGB would return pixels in a
+// space the caller did not ask for.
+func (g Gamut) mustRender() {
+	if !g.valid() {
+		panic("chromahash: unknown gamut")
+	}
+	if g > GamutAdobeRGB {
+		panic("chromahash: not an output gamut")
+	}
+}

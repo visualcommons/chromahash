@@ -1,5 +1,5 @@
 use super::*;
-use crate::constants::DEFAULT_TIER;
+use crate::constants::{DEFAULT_TIER, OutputGamut};
 use crate::header::scale_value;
 
 fn solid(w: u32, h: u32, r: u8, g: u8, b: u8, a: u8) -> Vec<u8> {
@@ -458,7 +458,7 @@ fn flat_areas_beside_an_edge_stay_flat() {
     }
     for (tier, darkest) in [(0, 235), (1, 235), (2, 235)] {
         let hash = encode(64, 64, &rgba, Gamut::Srgb, tier);
-        let (w, h, out) = crate::decode::decode(&hash, u32::MAX, u32::MAX, Gamut::Srgb);
+        let (w, h, out) = crate::decode::decode(&hash, u32::MAX, u32::MAX, OutputGamut::Srgb);
         // Rows further than the reach from the square.
         let clear = h as usize * 24 / 64 - 8;
         let got = out[..clear * w as usize * 4].iter().min().copied();

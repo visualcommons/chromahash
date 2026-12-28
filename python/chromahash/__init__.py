@@ -4,6 +4,7 @@ from ._constants import Gamut
 from ._uniffi import ChromaHash as _CoreHash
 from ._uniffi import ChromaHashError
 from ._uniffi import Gamut as _CoreGamut
+from ._uniffi import OutputGamut as _CoreOutput
 from ._uniffi import compact_tier as _compact_tier
 from ._uniffi import default_tier as _default_tier
 from ._uniffi import format_version as _format_version
@@ -19,7 +20,23 @@ _GAMUT_TO_CORE = {
     Gamut.PROPHOTO_RGB: _CoreGamut.PRO_PHOTO_RGB,
 }
 
-# Tier codes, ordered by quality (spec §2.5). Codes 5..=7 are reserved.
+_OUTPUT_TO_CORE = {
+    Gamut.SRGB: _CoreOutput.SRGB,
+    Gamut.DISPLAY_P3: _CoreOutput.DISPLAY_P3,
+    Gamut.ADOBE_RGB: _CoreOutput.ADOBE_RGB,
+}
+
+
+def _output(gamut: Gamut) -> _CoreOutput:
+    """The gamut to render into, or an error for one that is only a source."""
+    if gamut not in _OUTPUT_TO_CORE:
+        raise ChromaHashError.InvalidData(
+            f"{gamut} is not an output gamut (use SRGB, DISPLAY_P3 or ADOBE_RGB)"
+        )
+    return _OUTPUT_TO_CORE[gamut]
+
+
+# Tier codes, ordered by quality (spec §2.5). Codes 3..=7 are reserved.
 #
 # Read from the core through the FFI rather than restated here: the format owns
 # these, and a hand-written copy is free to drift from a renumbering.
@@ -101,23 +118,24 @@ class ChromaHash:
 
         ``output`` selects the display target (``Gamut.SRGB``,
         ``Gamut.DISPLAY_P3``, or ``Gamut.ADOBE_RGB``); wide-gamut colors render
-        at full saturation on a matching display. ``Gamut.BT2020`` and
-        ``Gamut.PROPHOTO_RGB`` are not display-output gamuts and fall back to
-        sRGB. Returns (width, height, rgba_pixels).
+        at full saturation on a matching display. Returns (width, height,
+        rgba_pixels).
+
+        Raises:
+            ChromaHashError.InvalidData: ``output`` is ``Gamut.BT2020`` or
+                ``Gamut.PROPHOTO_RGB``, which a hash can't be rendered into.
         """
-        result = _CoreHash.from_bytes(self._hash).decode_to(_GAMUT_TO_CORE[output])
+        result = _CoreHash.from_bytes(self._hash).decode_to(_output(output))
         return (result.width, result.height, result.rgba)
 
     def decode_capped(
         self, max_w: int, max_h: int, output: Gamut = Gamut.SRGB
     ) -> tuple[int, int, bytes]:
         """Decode a ChromaHash into an RGBA image, capped at the given max
-        dimensions, in the given output gamut.
+        dimensions, in the given output gamut (see :meth:`decode`).
         Returns (width, height, rgba_pixels).
         """
-        result = _CoreHash.from_bytes(self._hash).decode_capped_to(
-            max_w, max_h, _GAMUT_TO_CORE[output]
-        )
+        result = _CoreHash.from_bytes(self._hash).decode_capped_to(max_w, max_h, _output(output))
         return (result.width, result.height, result.rgba)
 
     def average_color(self) -> tuple[int, int, int, int]:

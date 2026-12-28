@@ -19,6 +19,7 @@ use std::sync::{Arc, Mutex};
 
 use chromahash::{
     BatchEncoder as CoreBatch, ChromaHash as CoreHash, Gamut as CoreGamut, ImageInput as CoreInput,
+    OutputGamut as CoreOutput,
 };
 
 uniffi::setup_scaffolding!();
@@ -72,7 +73,7 @@ pub fn format_version() -> u8 {
     FORMAT_VERSION
 }
 
-/// Source/target color space. Mirrors [`chromahash::Gamut`].
+/// Source color space. Mirrors [`chromahash::Gamut`].
 #[derive(Debug, Clone, Copy, uniffi::Enum)]
 pub enum Gamut {
     Srgb,
@@ -90,6 +91,25 @@ impl From<Gamut> for CoreGamut {
             Gamut::AdobeRgb => CoreGamut::AdobeRgb,
             Gamut::Bt2020 => CoreGamut::Bt2020,
             Gamut::ProPhotoRgb => CoreGamut::ProPhotoRgb,
+        }
+    }
+}
+
+/// A color space a hash can be rendered into: fewer than it can come from.
+/// Mirrors [`chromahash::OutputGamut`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum OutputGamut {
+    Srgb,
+    DisplayP3,
+    AdobeRgb,
+}
+
+impl From<OutputGamut> for CoreOutput {
+    fn from(g: OutputGamut) -> Self {
+        match g {
+            OutputGamut::Srgb => CoreOutput::Srgb,
+            OutputGamut::DisplayP3 => CoreOutput::DisplayP3,
+            OutputGamut::AdobeRgb => CoreOutput::AdobeRgb,
         }
     }
 }
@@ -176,7 +196,7 @@ fn prefix(e: ChromaHashError, index: usize) -> ChromaHashError {
     }
 }
 
-/// A decoded RGBA image (≤ 32×32 px). `rgba` is row-major, 4 bytes/pixel (R, G, B, A).
+/// A decoded RGBA image, at most 64 px on each side. `rgba` is row-major, 4 bytes/pixel (R, G, B, A).
 #[derive(Debug, uniffi::Record)]
 pub struct DecodeResult {
     pub width: i32,
@@ -237,14 +257,14 @@ impl ChromaHash {
         Ok(Arc::new(Self { inner }))
     }
 
-    /// Decode into an sRGB RGBA image (≤ 32×32 px).
+    /// Decode into an sRGB RGBA image, at most 32 px on each side, or 64 at the
+    /// highest tier.
     pub fn decode(&self) -> DecodeResult {
-        self.decode_to(Gamut::Srgb)
+        self.decode_to(OutputGamut::Srgb)
     }
 
-    /// Decode into an RGBA image in the given output gamut (sRGB / Display P3 /
-    /// Adobe RGB; others fall back to sRGB).
-    pub fn decode_to(&self, output: Gamut) -> DecodeResult {
+    /// Decode into an RGBA image in the given output gamut.
+    pub fn decode_to(&self, output: OutputGamut) -> DecodeResult {
         let (width, height, rgba) = self.inner.decode_to(output.into());
         DecodeResult {
             width: width as i32,
@@ -255,11 +275,11 @@ impl ChromaHash {
 
     /// Decode into an sRGB RGBA image, capped at the given maximum dimensions.
     pub fn decode_capped(&self, max_w: u32, max_h: u32) -> DecodeResult {
-        self.decode_capped_to(max_w, max_h, Gamut::Srgb)
+        self.decode_capped_to(max_w, max_h, OutputGamut::Srgb)
     }
 
     /// Capped decode (see `decode_capped`) in the given output gamut.
-    pub fn decode_capped_to(&self, max_w: u32, max_h: u32, output: Gamut) -> DecodeResult {
+    pub fn decode_capped_to(&self, max_w: u32, max_h: u32, output: OutputGamut) -> DecodeResult {
         let (width, height, rgba) = self.inner.decode_capped_to(max_w, max_h, output.into());
         DecodeResult {
             width: width as i32,

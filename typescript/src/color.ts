@@ -43,13 +43,25 @@ const M1_INV_ADOBE_RGB: Mat3 = [
  */
 export type OutputGamut = "sRGB" | "Display P3" | "Adobe RGB";
 
+/**
+ * Refuse a gamut that a hash can't be rendered into. The type says so too, but
+ * plain JavaScript can pass anything.
+ */
+export function assertOutputGamut(output: OutputGamut): void {
+  if (!["sRGB", "Display P3", "Adobe RGB"].includes(output)) {
+    throw new Error(
+      `${output} is not an output gamut (use sRGB, Display P3 or Adobe RGB)`,
+    );
+  }
+}
+
 function m1InvFor(output: OutputGamut): Mat3 {
   switch (output) {
     case "Display P3":
       return M1_INV_DISPLAY_P3;
     case "Adobe RGB":
       return M1_INV_ADOBE_RGB;
-    default:
+    case "sRGB":
       return M1_INV_SRGB;
   }
 }

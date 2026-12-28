@@ -7,7 +7,12 @@
  * random hashes. Encoding is in `./index`.
  */
 
-import { type OutputGamut, gammaLutFor, oklabToRgb8 } from "./color.ts";
+import {
+  type OutputGamut,
+  assertOutputGamut,
+  gammaLutFor,
+  oklabToRgb8,
+} from "./color.ts";
 import {
   type AcField,
   type BitReader,
@@ -163,9 +168,11 @@ export function decode(hash: Uint8Array): DecodedImage {
  * Decode a ChromaHash into an RGBA image in the given output gamut
  * (`sRGB`, `Display P3`, or `Adobe RGB`). Wide-gamut colors render at full
  * saturation when the target gamut can represent them, clipped otherwise.
+ * Any other gamut throws.
  */
 export function decodeTo(hash: Uint8Array, output: OutputGamut): DecodedImage {
   assertHash(hash);
+  assertOutputGamut(output);
   const [w, h] = decodeOutputSize(readAspect(hash), readTier(hash));
   return { w, h, rgba: render(hash, w, h, output) };
 }
@@ -190,6 +197,7 @@ export function decodeCappedTo(
   output: OutputGamut,
 ): DecodedImage {
   assertHash(hash);
+  assertOutputGamut(output);
   const [natW, natH] = decodeOutputSize(readAspect(hash), readTier(hash));
   const w = Math.min(natW, maxWidth);
   const h = Math.min(natH, maxHeight);

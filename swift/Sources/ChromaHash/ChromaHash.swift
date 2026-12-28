@@ -21,6 +21,22 @@ public enum Gamut: Sendable {
   }
 }
 
+/// The color spaces a hash can be rendered into: fewer than it can come from.
+public enum OutputGamut: Sendable {
+  case sRGB
+  case displayP3
+  case adobeRGB
+
+  /// Map to the UniFFI-generated enum that crosses the FFI.
+  var binding: ChromaHashBindings.OutputGamut {
+    switch self {
+    case .sRGB: return .srgb
+    case .displayP3: return .displayP3
+    case .adobeRGB: return .adobeRgb
+    }
+  }
+}
+
 /// Errors thrown by the encoding and decoding entry points.
 ///
 /// Re-exported from the generated bindings rather than mirrored, so the case
@@ -45,7 +61,7 @@ public struct ChromaHash: Sendable, Equatable {
   /// The 32-byte tier ``encode(width:height:rgba:gamut:)`` produces. Pass this
   /// rather than a literal — a bare 0 is the compact tier.
   public static let defaultTier: UInt8 = ChromaHashBindings.defaultTier()
-  /// The highest valid tier code; codes 5...7 are reserved.
+  /// The highest valid tier code; codes 3...7 are reserved.
   public static let maxTier: UInt8 = ChromaHashBindings.maxTier()
   /// The format generation this build writes and accepts (the `version` field
   /// of byte 0).
@@ -91,17 +107,16 @@ public struct ChromaHash: Sendable, Equatable {
     return ChromaHash(hash: [UInt8](obj.asBytes()))
   }
 
-  /// Decode a ChromaHash into an RGBA image in the given output gamut
-  /// (`.sRGB`, `.displayP3`, or `.adobeRGB`; others fall back to sRGB).
+  /// Decode a ChromaHash into an RGBA image in the given output gamut.
   /// Returns (width, height, rgba_pixels).
-  public func decode(to output: Gamut = .sRGB) -> (width: Int, height: Int, rgba: [UInt8]) {
+  public func decode(to output: OutputGamut = .sRGB) -> (width: Int, height: Int, rgba: [UInt8]) {
     let result = binding().decodeTo(output: output.binding)
     return (Int(result.width), Int(result.height), [UInt8](result.rgba))
   }
 
   /// Decode a ChromaHash into an RGBA image, capped at the given maximum
   /// dimensions, in the given output gamut. Returns (width, height, rgba_pixels).
-  public func decodeCapped(maxWidth: Int, maxHeight: Int, to output: Gamut = .sRGB) -> (
+  public func decodeCapped(maxWidth: Int, maxHeight: Int, to output: OutputGamut = .sRGB) -> (
     width: Int, height: Int, rgba: [UInt8]
   ) {
     // Clamp rather than convert: `UInt32(maxWidth)` traps on a negative or

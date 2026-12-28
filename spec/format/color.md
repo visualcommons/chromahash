@@ -37,7 +37,10 @@ Adobe RGB (§7.1). More saturated sources are clamped.
 ### 5.2 Outputs
 
 A decoder renders to sRGB by default, and MAY render to Display P3 or Adobe RGB.
-BT.2020 and ProPhoto RGB are not display targets, and requesting them gives sRGB.
+It MUST refuse any other output gamut, and never return pixels in a different
+one than was asked for. BT.2020 and ProPhoto RGB are not outputs, because the
+stored chroma range is sized for these three (§7.1) and encoding removes HDR
+brightness (§5.3).
 
 A colour outside the output gamut is clamped per channel in linear light. That
 keeps it as saturated as the display allows, which is what the display does with

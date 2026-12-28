@@ -5,6 +5,7 @@ import io.chromahash.ffi.ChromaHash
 import io.chromahash.ffi.ChromaHashException
 import io.chromahash.ffi.Gamut
 import io.chromahash.ffi.ImageInput
+import io.chromahash.ffi.OutputGamut
 import io.chromahash.ffi.compactTier
 import io.chromahash.ffi.defaultTier
 import io.chromahash.ffi.formatVersion
@@ -153,6 +154,43 @@ class ChromaHashTest {
                         "$name: rgba[$j] expected ${expectedRgba.getInt(j)}, got $got",
                     )
                 }
+            }
+        }
+    }
+
+    /** [OutputGamut] has no entry for a gamut that is only a source, so asking for one does not compile. */
+    @Test
+    fun `integration decode to spec vectors`() {
+        val arr = loadJsonArray("integration-decode-to.json")
+        for (i in 0 until arr.length()) {
+            val tc = arr.getJSONObject(i)
+            val name = tc.getString("name")
+            val input = tc.getJSONObject("input")
+            val hashArr = input.getJSONArray("hash")
+            val hashBytes = ByteArray(hashArr.length()) { hashArr.getInt(it).toByte() }
+            val output =
+                when (val gamut = input.getString("output")) {
+                    "sRGB" -> OutputGamut.SRGB
+                    "Display P3" -> OutputGamut.DISPLAY_P3
+                    "Adobe RGB" -> OutputGamut.ADOBE_RGB
+                    else -> throw IllegalArgumentException("$name: not an output gamut: $gamut")
+                }
+            val expected = tc.getJSONObject("expected")
+            val expectedArr = expected.getJSONArray("rgba")
+            val expectedRgba = ByteArray(expectedArr.length()) { expectedArr.getInt(it).toByte() }
+
+            ChromaHash.fromBytes(hashBytes).use { hash ->
+                // Without a limit, the render has the natural size.
+                val result =
+                    if (input.has("max_width")) {
+                        val maxW = input.getInt("max_width").toUInt()
+                        hash.decodeCappedTo(maxW, input.getInt("max_height").toUInt(), output)
+                    } else {
+                        hash.decodeTo(output)
+                    }
+                assertEquals(expected.getInt("width"), result.width, "$name: width")
+                assertEquals(expected.getInt("height"), result.height, "$name: height")
+                assertContentEquals(expectedRgba, result.rgba, "$name: rgba")
             }
         }
     }

@@ -41,7 +41,7 @@
 //!
 //! - [`ChromaHash::encode`] — image → hash.
 //! - [`ChromaHash::decode`] / [`decode_to`](ChromaHash::decode_to) — hash → RGBA
-//!   at its natural size, optionally in a chosen output [`Gamut`].
+//!   at its natural size, optionally in a chosen [`OutputGamut`].
 //! - [`decode_capped`](ChromaHash::decode_capped) /
 //!   [`decode_capped_to`](ChromaHash::decode_capped_to) — render no larger than
 //!   the given bounds (a band-limited render, free of aliasing).
@@ -98,12 +98,14 @@ pub use constants::COMPACT_TIER;
 pub use constants::DEFAULT_TIER;
 /// The wire-format generation this build writes and accepts, as stored in byte 0.
 pub use constants::FORMAT_VERSION;
-pub use constants::Gamut;
 /// The highest tier code [`ChromaHash::encode_with_quality`] accepts: 108
 /// bytes, or 103 with alpha.
 pub use constants::MAX_TIER;
+/// The error of turning a [`Gamut`] that is only a source into an [`OutputGamut`].
+pub use constants::UnsupportedOutputGamut;
 /// Is `tier` a code this format defines? Codes above [`MAX_TIER`] are reserved.
 pub use constants::is_valid_tier;
+pub use constants::{Gamut, OutputGamut};
 
 use constants::{
     ALPHA_FLAG_BIT, PREFIX_BITS, RESERVED_FLAG_BIT, TIER_BITS, VERSION_BITS, body_len_bytes,
@@ -163,17 +165,17 @@ impl ChromaHash {
     /// build one this build supports. A malformed or unsupported hash is
     /// refused at `from_bytes` and never reaches `decode`.
     pub fn decode(&self) -> (u32, u32, Vec<u8>) {
-        self.decode_to(Gamut::Srgb)
+        self.decode_to(OutputGamut::Srgb)
     }
 
     /// Decode a ChromaHash into an RGBA image in the given output gamut.
     ///
-    /// `output` selects the display gamut to render into: `Srgb`, `DisplayP3`,
-    /// or `AdobeRgb`. Wide-gamut colors are rendered at full saturation when the
-    /// target gamut can represent them, and clipped (relative-colorimetric) to
-    /// the target otherwise. `Bt2020` and `ProPhotoRgb` are not display-output
-    /// gamuts and fall back to sRGB. Returns (width, height, rgba_pixels).
-    pub fn decode_to(&self, output: Gamut) -> (u32, u32, Vec<u8>) {
+    /// Wide-gamut colors are rendered at full saturation when `output` can
+    /// represent them, and clipped (relative-colorimetric) otherwise. To render
+    /// into the gamut an image came from, convert its [`Gamut`] with
+    /// [`OutputGamut::try_from`], which fails for BT.2020 and ProPhoto RGB.
+    /// Returns (width, height, rgba_pixels).
+    pub fn decode_to(&self, output: OutputGamut) -> (u32, u32, Vec<u8>) {
         self.decode_capped_to(u32::MAX, u32::MAX, output)
     }
 
@@ -181,12 +183,17 @@ impl ChromaHash {
     /// Useful when the decoded size would exceed the source image dimensions.
     /// Returns (width, height, rgba_pixels).
     pub fn decode_capped(&self, max_w: u32, max_h: u32) -> (u32, u32, Vec<u8>) {
-        self.decode_capped_to(max_w, max_h, Gamut::Srgb)
+        self.decode_capped_to(max_w, max_h, OutputGamut::Srgb)
     }
 
     /// Decode capped at the given max dimensions, in the given output gamut.
     /// Returns (width, height, rgba_pixels).
-    pub fn decode_capped_to(&self, max_w: u32, max_h: u32, output: Gamut) -> (u32, u32, Vec<u8>) {
+    pub fn decode_capped_to(
+        &self,
+        max_w: u32,
+        max_h: u32,
+        output: OutputGamut,
+    ) -> (u32, u32, Vec<u8>) {
         decode::decode(&self.hash, max_w, max_h, output)
     }
 

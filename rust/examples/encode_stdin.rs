@@ -2,7 +2,7 @@
 //! language has one with the same commands.
 
 use chromahash::{
-    BatchEncoder, COMPACT_TIER, ChromaHash, DEFAULT_TIER, Gamut, ImageInput, MAX_TIER,
+    BatchEncoder, COMPACT_TIER, ChromaHash, DEFAULT_TIER, Gamut, ImageInput, MAX_TIER, OutputGamut,
 };
 use std::io::{self, Read, Write};
 use std::sync::Arc;
@@ -48,11 +48,11 @@ fn tier_from_env() -> u8 {
 }
 
 /// Output gamut from `CHROMAHASH_OUT` (default sRGB).
-fn output_from_env() -> Gamut {
+fn output_from_env() -> OutputGamut {
     match std::env::var("CHROMAHASH_OUT").as_deref() {
-        Ok("displayp3") => Gamut::DisplayP3,
-        Ok("adobergb") => Gamut::AdobeRgb,
-        _ => Gamut::Srgb,
+        Ok("displayp3") => OutputGamut::DisplayP3,
+        Ok("adobergb") => OutputGamut::AdobeRgb,
+        _ => OutputGamut::Srgb,
     }
 }
 
