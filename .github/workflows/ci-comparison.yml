@@ -106,17 +106,6 @@ jobs:
             tools/comparison/fixtures/holdout
           key: ${{ steps.fetch.outcome == 'success' && steps.corpus.outputs.cache-primary-key || format('corpus-part-{0}-{1}', github.run_id, github.run_attempt) }}
 
-      # Metric results are keyed on the content of both buffers plus the iqa-cli
-      # version, so a stale entry cannot be served for changed pixels. Restoring
-      # it across runs skips re-scoring every format whose output did not move.
-      - name: Cache scored metrics
-        uses: actions/cache@v4
-        with:
-          path: tools/comparison/output/.metric-cache
-          key: metric-cache-${{ github.sha }}
-          restore-keys: |
-            metric-cache-
-
       - name: Cache iqa-cli
         id: cache-iqa
         uses: actions/cache@v4
@@ -171,22 +160,3 @@ jobs:
 
       - name: Build C# solution (includes CLI)
         run: dotnet build csharp/Chromahash.sln --verbosity quiet
-
-      # Build the report straight into index.html so it is deploy-ready for
-      # Cloudflare Pages (which serves a directory and resolves index.html at /).
-      - name: Run comparison (skip cross-language harnesses)
-        run: pnpm --prefix tools/comparison run compare --skip-harnesses --output output/index.html
-
-      # Hand the report off to the Deploy Comparison Report workflow, which runs
-      # in a separate context and cannot see this job's working tree. Only master
-      # pushes are deployed, so don't store the artifact for PR runs. Upload the
-      # whole output directory so index.html, index.json, and the standalone
-      # images/ assets it references all travel together.
-      - name: Upload comparison report
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        uses: actions/upload-artifact@v4
-        with:
-          name: comparison-report
-          path: tools/comparison/output
-          if-no-files-found: error
-          retention-days: 7

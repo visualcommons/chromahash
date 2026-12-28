@@ -40,20 +40,16 @@ import {
   buildRdLineup,
   chromaHashLabel,
 } from "./rd/lineup.ts";
-import { computeRdCurves, generateRdSection } from "./rd/report.ts";
+import { computeRdCurves } from "./rd/curves.ts";
 import { writeAssets } from "./report-assets.ts";
 import {
+  FORMAT_NAMES,
   type ImageEntry,
+  LANGUAGES,
+  PHOTO_CATEGORIES,
   categorizeImage,
   computeFormatStats,
 } from "./report-stats.ts";
-import {
-  FORMAT_NAMES,
-  LANGUAGES,
-  PHOTO_CATEGORIES,
-  type ReportMeta,
-  generateReport,
-} from "./report.ts";
 import type {
   ComparisonJson,
   FormatAdapter,
@@ -70,7 +66,6 @@ const { values } = parseArgs({
       default: "fixtures/{natural,holdout,graphic,alpha,synthetic}/*.{png,jpg}",
     },
     output: { type: "string" },
-    json: { type: "string" },
     "skip-harnesses": { type: "boolean", default: false },
     "generate-fixtures": { type: "boolean", default: true },
     "skip-natural": { type: "boolean", default: false },
@@ -107,7 +102,7 @@ const { values } = parseArgs({
 const rdMode = values.rd ?? false;
 // Each mode gets its own default report name so runs never clobber each other.
 const outputPath =
-  values.output ?? (rdMode ? "output/rd-report.html" : "output/report.html");
+  values.output ?? (rdMode ? "output/rd-report.json" : "output/report.json");
 // `--rd` sweeps format variants, so checking the bindings adds nothing to it.
 const skipHarnesses = (values["skip-harnesses"] ?? false) || rdMode;
 const shouldGenerateFixtures = values["generate-fixtures"] ?? true;
@@ -125,14 +120,6 @@ const artifacts = !(values["no-artifacts"] ?? false);
 const formatFilter = values.formats
   ? values.formats.split(",").map((f) => f.trim().toLowerCase())
   : null;
-
-/** Derive the JSON output path from the HTML output path by swapping the extension. */
-function deriveJsonPath(htmlPath: string): string {
-  const ext = path.extname(htmlPath);
-  return `${htmlPath.slice(0, htmlPath.length - ext.length)}.json`;
-}
-
-const jsonPath = values.json ?? deriveJsonPath(outputPath);
 
 /**
  * Resolve the source commit the report is built from: an explicit --commit flag,
@@ -438,17 +425,15 @@ async function main(): Promise<void> {
   );
 
   const absOutput = path.resolve(toolRoot, outputPath);
-  const absJson = path.resolve(toolRoot, jsonPath);
-  const meta: ReportMeta = {
+  const meta = {
     commit: resolveCommit(toolRoot),
     repoUrl: resolveRepoUrl(),
     generatedAt: `${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`,
   };
 
   // Materialize every image as a standalone file under <output dir>/images/, and
-  // rewrite each entry's inline data URIs to relative paths so the HTML and JSON
-  // both reference the same assets. The directory is recreated each run so no
-  // stale images linger. R-D mode uses its own subdirectory so an --rd run never
+  // rewrite each entry's inline data URIs to relative paths, which the JSON
+  // uses. The directory is recreated each run so no stale images linger. R-D mode uses its own subdirectory so an --rd run never
   // wipes the standard report's assets (both default into output/).
   const imagesSubdir = rdMode ? "rd-images" : "images";
   const imagesDir = path.join(path.dirname(absOutput), imagesSubdir);
@@ -483,7 +468,7 @@ async function main(): Promise<void> {
     return { language, pass };
   });
 
-  // R-D aggregation: per-family curves of per-variant means (see rd/report.ts).
+  // R-D aggregation: per-family curves of per-variant means (see rd/curves.ts).
   const rdJson = rdVariants ? computeRdCurves(entries, rdVariants) : null;
 
   const json: ComparisonJson = {
@@ -507,27 +492,11 @@ async function main(): Promise<void> {
     images: jsonImages,
     ...(rdJson ? { rd: rdJson } : {}),
   };
-  await fs.mkdir(path.dirname(absJson), { recursive: true });
-  await fs.writeFile(absJson, `${JSON.stringify(json, null, 2)}\n`);
-
-  // Render the HTML report (now referencing the standalone images by path).
-  // `--rd` puts its charts at the top and has no cross-language results.
-  const html = generateReport(
-    entries,
-    meta,
-    rdJson
-      ? {
-          formatNames: activeFormatNames,
-          showImplementations: false,
-          preludeHtml: generateRdSection(rdJson, entries.length),
-        }
-      : { formatNames: activeFormatNames },
-  );
-  await fs.writeFile(absOutput, html);
+  await fs.mkdir(path.dirname(absOutput), { recursive: true });
+  await fs.writeFile(absOutput, `${JSON.stringify(json, null, 2)}\n`);
 
   const link = (p: string) => `\x1b]8;;file://${p}\x1b\\${p}\x1b]8;;\x1b\\`;
   console.log(`\nReport written to: ${link(absOutput)}`);
-  console.log(`JSON written to:   ${link(absJson)}`);
   console.log(`Images written to: ${link(imagesDir)}/`);
 
   // Print expanded metric summary

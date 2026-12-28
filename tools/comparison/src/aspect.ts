@@ -5,7 +5,6 @@
  *
  * It is measured against the original, although the formats see a copy at most
  * 100 px long, whose own rounding already moves the shape a little.
- * {@link encoderInputFloor} reports that part.
  */
 
 import type { AspectFidelity, IntrinsicSize } from "./types.ts";
@@ -44,42 +43,7 @@ export function aspectFidelity(
   return { log2Error, errorPct, reflowPx };
 }
 
-/**
- * This harness's own contribution to every aspect error below: how far the
- * ≤100px encoder input's shape already is from the original's, before any
- * format sees it. Rendered as a reference row so the formats' figures can be
- * read net of it.
- */
-export function encoderInputFloor(
-  inputWidth: number,
-  inputHeight: number,
-  originalWidth: number,
-  originalHeight: number,
-): AspectFidelity | null {
-  return aspectFidelity(
-    { kind: "declared", width: inputWidth, height: inputHeight },
-    originalWidth,
-    originalHeight,
-  );
-}
-
-/** Convert one aggregated octave figure to the report's percent convention. */
+/** Convert one aggregated octave figure to a percentage. */
 export function log2ToPct(log2Error: number): number {
   return (2 ** log2Error - 1) * 100;
 }
-
-/**
- * The disclosure the report must carry beside any ChromaHash aspect number.
- *
- * Kept here, beside the computation, so the caveat cannot drift away from the
- * thing it describes.
- */
-export const CHROMAHASH_RASTER_CAVEAT =
-  "For ChromaHash this measures the render grid, not the aspect byte. The byte " +
-  "quantizes log₂(ratio) to within ±1.09% (spec §8.1), but the base grid rounds " +
-  "to integers at a 32px long edge — 32 × round(32 / ratio) — and that rounding, " +
-  "not the field, dominates: a 3:2 source decodes to 32×21 = 1.5238, which is " +
-  "1.59% off. §8.2 defines the higher tiers as a bit shift of the already-rounded " +
-  "base size, so every tier reports the same aspect error. A consumer that " +
-  "reserves layout from the decoded ratio gets the 1.09% figure; one that reserves " +
-  "it from the decoded raster — which is what an <img> receives — gets this one.";

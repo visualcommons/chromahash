@@ -68,8 +68,7 @@ export async function writeAssets(
           // Scored against the ORIGINAL: that is the shape which eventually
           // loads, so it is the shape the layout shift is felt against. The
           // harness's own <=100px encoder input contributes a little of this
-          // (~0.5%), reported separately rather than netted out -- see
-          // aspect.ts and `encoderInputFloor`.
+          // (~0.5%).
           aspect: aspectFidelity(
             r.intrinsicSize,
             entry.originalWidth,

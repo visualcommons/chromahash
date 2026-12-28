@@ -221,3 +221,44 @@ export function categorizeImage(fileName: string): ImageCategory {
     return "Natural";
   return "Realistic";
 }
+
+/**
+ * Photographic categories: the primary "natural & realistic" summary. Portrait
+ * and Night are natural photographs too — they only carry their own category
+ * so the report can break them out.
+ */
+export const PHOTO_CATEGORIES: ImageCategory[] = [
+  "Natural",
+  "Portrait",
+  "Night",
+  "Realistic",
+];
+
+/**
+ * Canonical LQIP format order, used by the JSON output.
+ *
+ * Every ChromaHash tier is listed: `main.ts` orders columns by this array and
+ * appends anything absent from it, so a missing tier would silently sort after
+ * the competing formats in every table.
+ */
+export const FORMAT_NAMES = [
+  "ChromaHash t0",
+  "ChromaHash t1",
+  "ChromaHash t2",
+  "ThumbHash",
+  "BlurHash",
+  "lqip-modern",
+  "unpic",
+];
+
+/** Canonical language order, used by the JSON output. */
+export const LANGUAGES = [
+  "Rust",
+  "C",
+  "TypeScript",
+  "Kotlin",
+  "Swift",
+  "Go",
+  "Python",
+  "C#",
+];

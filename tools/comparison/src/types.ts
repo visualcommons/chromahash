@@ -387,10 +387,6 @@ export interface ComparisonImageJson {
   implementations: ImplementationJson[];
 }
 
-/**
- * The full machine-readable comparison report. Written alongside the HTML and
- * referencing the same standalone images under `images/`.
- */
 /** How the run scored quality — stamped into the JSON so results are interpretable. */
 export interface ScoringMetaJson {
   /** Long-edge cap (px) of the display-resolution reference. */
@@ -450,7 +446,7 @@ export interface RdJson {
 export interface ComparisonJson {
   /** Schema version, bumped on breaking changes to this structure. */
   schemaVersion: number;
-  /** Pre-formatted generation timestamp (matches the HTML footer). */
+  /** Pre-formatted generation timestamp . */
   generatedAt: string;
   /** Scoring configuration for this run. */
   scoring: ScoringMetaJson;

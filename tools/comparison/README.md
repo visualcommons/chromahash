@@ -1,16 +1,16 @@
 # Comparison tool
 
 Encodes one set of pictures with ChromaHash and other placeholder formats,
-scores them all the same way, and writes an HTML report. CI publishes the report
-on every push to `master`. The quality gate and the experiments under
-[`experiments/`](../../experiments/) use the same code.
+scores them all the same way, and writes the scores as JSON. The quality gate and the experiments under
+[`experiments/`](../../experiments/) use the same code, and
+so does the [website](../../site/), which shows the `everyday` pictures.
 
 ## Running it
 
 ```sh
 mise run install:iqa   # once: builds iqa-cli, which computes most scores
-mise run compare       # output/report.html
-mise run compare:rd    # quality against size: output/rd-report.html
+mise run compare       # output/report.json
+mise run compare:rd    # quality against size: output/rd-report.json
 mise run rd:gate       # has the default tier's quality moved?
 mise run test:compare  # the tool's own tests
 mise run selftest:iqa  # does iqa-cli still measure what it did?
@@ -21,15 +21,15 @@ mise run selftest:iqa  # does iqa-cli still measure what it did?
 `fixtures/pins/*.json` lists every downloaded picture with its source and
 SHA-256 digest. A download that does not match is refused.
 
-| Set | Pictures | In the report under |
+| Set | Pictures | In `mise run compare` as |
 |---|---|---|
-| `photo` | 39 photographs | Photos |
-| `kodak` | 24 Kodak test photographs | Photos |
-| `alpha` | 23 cut-outs with transparency | Cut-outs & graphics |
-| `graphic` | 16 screenshots, charts, logos and drawings | Cut-outs & graphics |
-| `sealed4` | 72 photographs and 72 graphics that decided the tiers | not shown |
-| `everyday` | 224 photographs and 96 graphics like those in ordinary photo libraries, half of them sealed until the test in `experiments/everyday` | not shown |
-| generated | gradients, solid colours, odd shapes, wide gamuts | Synthetic tests |
+| `photo` | 39 photographs | photographs |
+| `kodak` | 24 Kodak test photographs | photographs |
+| `alpha` | 23 cut-outs with transparency | cut-outs |
+| `graphic` | 16 screenshots, charts, logos and drawings | graphics |
+| `sealed4` | 72 photographs and 72 graphics that decided the tiers | not scored there |
+| `everyday` | 224 photographs and 96 graphics like those in ordinary photo libraries, half of them sealed until the test in `experiments/everyday` | not scored there: on the website |
+| generated | gradients, solid colours, odd shapes, wide gamuts | synthetic tests |
 
 The synthetic pictures show what a format can represent. **Don't rank formats by
 them.** Adding or removing a picture changes every average, so record the gate's
