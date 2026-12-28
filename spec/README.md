@@ -1,6 +1,6 @@
 # ChromaHash format specification
 
-**Status:** draft for release 0.8.0. `version` field: `1`.
+**Status:** stable from release 0.8.0. `version` field: `1`.
 
 A ChromaHash is a 21 to 108 byte string that decodes to a small, soft preview of
 an image, for display while the real image loads. It stores the image's mean
@@ -24,6 +24,20 @@ In order of priority:
 4. **Simple to decode.** No tables, no training data, no image codec.
 5. **Predictable size.** Byte 0 gives the length, and a hash that passes the
    checks in [§2.6](format/layout.md#26-validation) always decodes.
+
+## Compatibility
+
+**Decoding is permanent.** A hash made by release 0.8.0 or later decodes to the
+same pixels in every later release, in each output gamut. If a new format is ever
+needed it gets a new `version`, and decoders keep reading this one. CI holds the
+decode vectors to that ([`check-decode-compat.py`](../tools/ci/check-decode-compat.py)).
+
+**Encoding may improve.** A later release may choose better codes for the same
+picture, in a hash that every decoder already reads. All languages of one release
+still give the same bytes, but two releases may not. So don't use a hash to tell
+whether two pictures are the same.
+
+Hashes made before 0.8.0 are not covered.
 
 ## Contents
 

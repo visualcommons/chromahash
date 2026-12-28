@@ -78,6 +78,12 @@ jobs:
       - name: Validate spec constants
         run: python3 spec/validate.py
 
+      # Decoding is permanent, so an earlier release's decode vectors must hold.
+      - name: Earlier hashes decode the same
+        run: |
+          git fetch --depth 1 origin 'refs/tags/v0.8.0*:refs/tags/v0.8.0*'
+          python3 tools/ci/check-decode-compat.py
+
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: actions/cache@v4
