@@ -3,13 +3,16 @@
 All implementations share a single version, released from `master`. The
 [`CHANGELOG.md`](CHANGELOG.md) `[Unreleased]` section is **generated from
 conventional commits** by [git-cliff](https://git-cliff.org/) — never hand-edit
-it (except to add `Removed` entries, which have no conventional-commit type). It
-lives between two sentinels:
+it, except for its end: everything from `### Removed` on is written by hand and
+kept. Removals have no conventional-commit type, and notes on the release go below
+them. It lives between two sentinels:
 
 ```markdown
 <!-- git-cliff-unreleased-start -->
 ## [Unreleased]
 ...generated...
+### Removed
+...written by hand...
 <!-- git-cliff-unreleased-end -->
 ```
 
@@ -109,6 +112,13 @@ is skipped, so re-pushing a tag is safe):
   It builds the multi-platform xcframework, attaches it to the GitHub release, pins
   `Package.swift`'s `url`+`checksum`, and **moves the `vX.Y.Z` tag** onto that
   commit (which re-triggers the other workflows — they all skip, being idempotent).
+
+When every workflow is done, install what was published and check it. Swift needs
+macOS and Android a device, so try those by hand:
+
+```bash
+tools/ci/smoke-published.sh X.Y.Z
+```
 
 Go and Swift carry no version manifest (the tag is the version); every other
 workflow first verifies the pushed tag matches its package manifest.

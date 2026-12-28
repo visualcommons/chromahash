@@ -4,6 +4,7 @@
 # `[Unreleased]` section and freshly-cut release sections. The curated prose for
 # 0.1.0–0.4.0 and the Keep a Changelog preamble live in CHANGELOG.md and are
 # preserved by the `mise run changelog` / `mise run release` recipes (sentinel region).
+# So is the hand-written end of the region: everything from `### Removed` on.
 # git-cliff therefore emits NO header/footer (it would duplicate the preamble).
 #
 # See RELEASING.md for the workflow. Output follows https://keepachangelog.com.
@@ -30,7 +31,7 @@ body = """
 {% if breaking | length > 0 %}
 ### ⚠ Breaking changes
 {% for commit in breaking %}
-- {% if commit.scope %}**{{ commit.scope }}**: {% endif %}{{ commit.breaking_description | replace(from="\n", to=" ") | trim | upper_first }}
+- {% if commit.scope %}**{{ commit.scope }}**: {% endif %}{{ commit.breaking_description | split(pat="\n\n") | first | replace(from="\n", to=" ") | trim | upper_first }}
 {%- endfor %}
 {% endif %}
 {% for group, commits in commits | group_by(attribute="group") %}
@@ -53,10 +54,9 @@ filter_unconventional = true
 filter_commits = true
 split_commits = false
 protect_breaking_commits = false
-# Tags look like v0.4.0.
-tag_pattern = "v[0-9]*"
-# A release candidate does not end a section: its changes belong to the release.
-ignore_tags = "-rc"
+# Only tags such as v0.4.0 end a section. A release candidate (v0.8.0-rc1) does
+# not: its changes belong to the release. Nor does archive/v0.8-research.
+tag_pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
 topo_order = false
 sort_commits = "oldest"
 
@@ -64,6 +64,8 @@ sort_commits = "oldest"
 # prefix only controls ordering (Added → Changed → Fixed → Documentation); it is
 # stripped from the rendered heading by `striptags` in the body template.
 commit_parsers = [
+  # Research tooling and the website are not part of any package.
+  { field = "scope", pattern = "^(comparison|site|tools)$", skip = true },
   { message = "^feat", group = "<!-- 0 -->Added" },
   { message = "^perf", group = "<!-- 1 -->Changed" },
   { message = "^refactor", group = "<!-- 1 -->Changed" },

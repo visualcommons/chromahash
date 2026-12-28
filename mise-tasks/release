@@ -11,6 +11,13 @@ mise run check:audits
 
 frag="$(mktemp)"
 git-cliff --tag "v$version" --unreleased --config cliff.toml > "$frag"
+# Everything from `### Removed` on is written by hand, so carry it over.
+awk '
+    /<!-- git-cliff-unreleased-start -->/ { inside=1 }
+    /<!-- git-cliff-unreleased-end -->/ { inside=0 }
+    inside && /^### Removed/ { hand=1; print "" }
+    inside && hand { print }
+' CHANGELOG.md >> "$frag"
 awk -v frag="$frag" '
     /<!-- git-cliff-unreleased-start -->/ {
         print "<!-- git-cliff-unreleased-start -->"
