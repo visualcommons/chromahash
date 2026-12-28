@@ -93,19 +93,18 @@ impl Limits {
     /// Of the four chroma directions, only the one furthest out is corrected.
     pub fn correction(&self, i: usize, seen: &[Vec<f64>]) -> [f64; 4] {
         let (a, b) = (seen[1][i], seen[2][i]);
-        let mut chroma = [0.0; 2];
-        let mut furthest = 0.0;
-        for (range, [da, db]) in &self.chroma {
-            let by = range.correction(i, a * da + b * db);
-            if by.abs() > furthest {
-                furthest = by.abs();
-                chroma = [by * da, by * db];
-            }
-        }
+        // Sorting by the largest first, `min_by` keeps the first of equals.
+        let (by, [da, db]) = self
+            .chroma
+            .each_ref()
+            .map(|(range, [da, db])| (range.correction(i, a * da + b * db), [*da, *db]))
+            .into_iter()
+            .min_by(|(x, _), (y, _)| y.abs().total_cmp(&x.abs()))
+            .expect("there are four directions");
         [
             self.l.correction(i, seen[0][i]),
-            chroma[0],
-            chroma[1],
+            by * da,
+            by * db,
             self.opacity
                 .as_ref()
                 .map_or(0.0, |r| r.correction(i, seen[3][i])),
