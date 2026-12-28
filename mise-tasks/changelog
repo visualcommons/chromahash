@@ -7,6 +7,13 @@ set -euo pipefail
 
 frag="$(mktemp)"
 git-cliff --unreleased --config cliff.toml > "$frag"
+# Everything from `### Removed` on is written by hand, so carry it over.
+awk '
+    /<!-- git-cliff-unreleased-start -->/ { inside=1 }
+    /<!-- git-cliff-unreleased-end -->/ { inside=0 }
+    inside && /^### Removed/ { hand=1; print "" }
+    inside && hand { print }
+' CHANGELOG.md >> "$frag"
 awk -v frag="$frag" '
     /<!-- git-cliff-unreleased-start -->/ { print; while ((getline l < frag) > 0) { if (l=="" && !seen) continue; seen=1; print l } close(frag); skip=1; next }
     /<!-- git-cliff-unreleased-end -->/ { skip=0 }
@@ -14,4 +21,4 @@ awk -v frag="$frag" '
 ' CHANGELOG.md > CHANGELOG.md.tmp
 mv CHANGELOG.md.tmp CHANGELOG.md
 rm -f "$frag"
-echo "Updated [Unreleased] in CHANGELOG.md — review and add any manual 'Removed' entries."
+echo "Updated [Unreleased] in CHANGELOG.md — review it. What was written by hand, from '### Removed' on, was kept."

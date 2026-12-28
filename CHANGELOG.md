@@ -35,12 +35,49 @@ crates.io, PyPI, NuGet, Go and SwiftPM coordinates are unchanged.
 <!-- git-cliff-unreleased-start -->
 ## [Unreleased]
 
+### ⚠ Breaking changes
+
+- **spec**: Tiers 3 and 4 are rejected by every library.
+- **spec**: Hashes made by 0.7.x at tiers 1 and 2 are rejected as an unsupported version. Encode those images again.
+- **spec**: `decode_to` and `decode_capped_to` take an `OutputGamut` in Rust, Kotlin and Swift. C returns `CHROMA_HASH_STATUS_INVALID_DATA` for BT.2020 and ProPhoto RGB; the other languages throw, raise or panic.
+
+
+### Added
+
+- **go**: Add NewImageInput, the non-trap path to the default tier
+- **spec**: Drop tiers 3 and 4 and the research harness behind them (#194)
+- **rust**: Average light first and keep false detail out of hashes (#196)
+- **spec**: Favour no direction at tiers 1 and 2, and soften tier 2 (#199)
+- **spec**: Refuse output gamuts a hash can't be rendered into
+- **rust**: Render into any RGB gamut with an optional feature
+
+### Changed
+
+- **wasm**: Count the host-runtime side of the FFI overhead and cut the wasm decode's extra copy (#179)
+- **py**: Write UniFFI byte arrays into the RustBuffer in one copy (#182)
+
+### Fixed
+
+- **c**: Take the gamut as a checked int32_t at the C ABI boundary (#180)
+
+### Documentation
+
+- **spec**: Record the everyday test and recommend a tier for each use (#201)
+- **rust**: Name the three tiers that exist on the crate page
+- **spec**: Record how the tiers compare with codecs without their headers
+- **spec**: Show the uncertainty behind each claim, and promise permanent decoding
+
+
 ### Removed
 
 - **spec**: Quality tiers 3 (411 bytes) and 4 (1623 bytes). An ordinary WebP or AVIF thumbnail of the same size matched or beat them. Tier codes 3 to 7 are now reserved, and `from_bytes` rejects them
 - **spec**: Hashes made by 0.7.x at tiers 1 and 2. Those tiers now store their frequencies in a different order, so the format version is 1 and `from_bytes` rejects the old hashes with an unsupported-version error. Encode those images again. Hashes at tier 0 still decode
 - **rust**: The `simd`, `simd-diff-tests` and `full` features and the hand-written vector code behind them. Encoding averages the picture down first, so there is little left to speed up. Output is the same on every machine, as before
 - **comparison**: The research harness, its results and the documents written from them. They are kept at the tag `archive/v0.8-research`
+
+### Known limits
+
+- Encoding a small picture at tier 2 may be slower than before, because the encoder now decodes its own attempt and corrects it. Neither speed has been measured on quiet hardware ([#198](https://github.com/visualcommons/chromahash/issues/198))
 <!-- git-cliff-unreleased-end -->
 
 ## [0.7.2] - 2026-09-01
