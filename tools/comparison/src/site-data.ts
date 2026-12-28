@@ -5,7 +5,7 @@
  *   node dist/site-data.js
  *
  * Writes site/public/pictures/ and site/src/generated/pictures.json. Downloads
- * what is missing and checks it against the pinned digests.
+ * what is missing, and says which pictures are not byte for byte the ones scored.
  */
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -106,8 +106,8 @@ async function make(d: EverydayImage): Promise<SitePicture> {
 }
 
 const drawn = [
-  ...(await everydayImages("tune")),
-  ...(await everydayImages("sealed")),
+  ...(await everydayImages("tune", { anyResize: true })),
+  ...(await everydayImages("sealed", { anyResize: true })),
 ];
 const unknown = [...excluded].filter(
   (id) => !drawn.some((d) => idOf(d) === id),

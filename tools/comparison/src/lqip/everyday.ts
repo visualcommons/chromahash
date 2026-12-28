@@ -155,8 +155,17 @@ export function everydayFile(d: DrawnImage): string {
   return path.join(IMAGE_DIR, `${d.sha1}${path.extname(d.url).toLowerCase()}`);
 }
 
-/** Download what is missing. A recorded SHA-256 is checked, a missing one set. */
-export async function fetchImages(images: EverydayImage[]): Promise<void> {
+/**
+ * Download what is missing. A recorded SHA-256 is checked, a missing one set.
+ *
+ * Wikimedia's data centres can hold resizes of one original made at different
+ * times, whose bytes differ. Scores need the recorded one. `anyResize` accepts
+ * the others, with a warning, for showing pictures.
+ */
+export async function fetchImages(
+  images: EverydayImage[],
+  { anyResize = false } = {},
+): Promise<void> {
   mkdirSync(IMAGE_DIR, { recursive: true });
   for (const d of images) {
     const local = everydayFile(d);
@@ -167,6 +176,10 @@ export async function fetchImages(images: EverydayImage[]): Promise<void> {
     }
     const got = createHash("sha256").update(readFileSync(local)).digest("hex");
     if (d.sha256 !== undefined && d.sha256 !== got) {
+      if (anyResize) {
+        console.warn(`${d.title}: not the resize that was scored`);
+        continue;
+      }
       throw new Error(`${local}: SHA-256 ${got}, expected ${d.sha256}`);
     }
     d.sha256 = got;
@@ -176,9 +189,10 @@ export async function fetchImages(images: EverydayImage[]): Promise<void> {
 /** One half of the committed list, downloaded and checked. */
 export async function everydayImages(
   split: EverydayImage["split"],
+  options?: { anyResize?: boolean },
 ): Promise<EverydayImage[]> {
   const images = read(EVERYDAY_LIST).filter((d) => d.split === split);
-  await fetchImages(images);
+  await fetchImages(images, options);
   return images;
 }
 
