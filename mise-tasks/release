@@ -6,6 +6,9 @@ set -euo pipefail
 
 version="${1:?usage: mise run release X.Y.Z}"
 
+# A person must have read or waived every change to audited code (.countersign/config.toml).
+mise run check:audits
+
 frag="$(mktemp)"
 git-cliff --tag "v$version" --unreleased --config cliff.toml > "$frag"
 awk -v frag="$frag" '
