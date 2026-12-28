@@ -1,0 +1,69 @@
+amends "../Template.pkl"
+
+import "../Corpora.pkl"
+
+question =
+  "Does ChromaHash still beat WebP and JPEG of the same size when their headers cost nothing?"
+
+status = "frozen"
+
+arms {
+  new { name = "tier 0"; tier = 0 }
+  new { name = "tier 1"; tier = 1 }
+  new { name = "tier 2"; tier = 2 }
+}
+
+/// An application that makes its own thumbnails can leave out every byte that is
+/// the same in each file and put it back before decoding. These rivals pay only
+/// for the rest: three bytes for the size and the settings, and the image data.
+/// AVIF is left out, because its headers were not taken apart.
+rivals { "bare webp"; "bare jpeg" }
+
+/// Not a fresh test. The encoder was tuned on the tuning halves, and the sealed
+/// halves were read by the everyday and rivals experiments. The bare rivals have
+/// never been scored on either.
+corpora {
+  new { split = Corpora.everydayPhotoSealed; role = "gate" }
+  new { split = Corpora.everydayGraphicSealed; role = "gate" }
+}
+
+metrics {
+  new {
+    name = "blurred ΔE00"
+    better = "lower"
+    measures =
+      "Mean CIEDE2000 after both pictures are averaged down to a 16, 32 or 64 px long edge: colour and layout, without detail."
+  }
+  new {
+    name = "false structure"
+    better = "lower"
+    measures =
+      "RMS distance, in 8-bit levels, by which the decode leaves the range of levels the original holds nearby: halos and ripples. A blur scores zero."
+  }
+}
+
+criteria {
+  new {
+    rule =
+      "At a 32 px long edge, blurred ΔE00 is lower than the best bare file of no more bytes, with a 95% interval that excludes zero; and at 16 and 64 px it is not higher with an interval that excludes zero."
+    because =
+      "The rule of the large-tiers experiment. If an ordinary codec does as well without its headers, the format's advantage is only the headers."
+  }
+  new {
+    rule =
+      "The 95% interval of the difference in false structure from that same file does not lie wholly above one 8-bit level."
+    because = "The rule of the large-tiers experiment: false detail is worse than blur."
+  }
+  new {
+    rule =
+      "No criterion above changes its answer when any single picture is left out; if one does, that criterion is unresolved."
+    because = "A claim about the format should not rest on one picture."
+  }
+  new {
+    rule =
+      "A codec counts as a rival at a tier only if a bare file fits the tier's bytes for every picture. With no such codec, the tier passes, and the number of pictures that do fit is reported."
+    because = "A pipeline needs a placeholder for every picture, not for some of them."
+  }
+}
+
+command = "mise run experiment headerless"
