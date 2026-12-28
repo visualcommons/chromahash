@@ -57,8 +57,7 @@ fn search(
         }
     }
 
-    let mut best = Vec::new();
-    let mut best_error = f64::INFINITY;
+    let mut attempts = Vec::with_capacity(CORRECTIONS + 1);
     for _ in 0..=CORRECTIONS {
         let coded: Vec<Coded> = wanted
             .iter()
@@ -84,11 +83,7 @@ fn search(
                 });
             }
         }
-        let error = error + FALSE_DETAIL_WEIGHT * false_detail;
-        if error < best_error {
-            best_error = error;
-            best = coded;
-        }
+        attempts.push((error + FALSE_DETAIL_WEIGHT * false_detail, coded));
         for (ac, plane) in wanted.iter_mut().zip(&corrections) {
             let (_, by) = dct.forward(plane, ac.len());
             for (v, by) in ac.iter_mut().zip(by) {
@@ -96,7 +91,9 @@ fn search(
             }
         }
     }
-    best
+    // `min_by` keeps the first of equals.
+    let best = attempts.into_iter().min_by(|a, b| a.0.total_cmp(&b.0));
+    best.expect("there is at least one attempt").1
 }
 
 /// Encode an image at a quality tier.

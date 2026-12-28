@@ -200,6 +200,44 @@ fn encode_golden_alpha() {
     assert_eq!(encode_default(8, 8, &cb, Gamut::Srgb).as_ref(), &expected);
 }
 
+/// Bright bars and a white block on near-black, optionally cut out to a disc:
+/// hard edges that ring, so every part of the correction loop decides
+/// something. The expected bytes come from spec/reference.py.
+#[test]
+fn encode_golden_hard_edges() {
+    #[rustfmt::skip]
+    let cases: &[(bool, u8, &str)] = &[
+        (false, 0, "008f2d2050098848b106cde16516239e6516dd6005"),
+        (false, 1, "088f2d2010198a04f5c2cc9da5565f9e596a955d96d6b1dbb66d6930622aa7b1"),
+        (false, 2, "108f2d205009ca214c57800c73aed2c4e17c6ccdcbd87373cde822648f40d7dc8b0f41d8\
+             5e7ceeddf71c84adbde79e7dd0c5f71e64303ef79c7baf39e5a27beebdf71e844fc11761\
+             95133be5a65e2a589661c9d5a1ed5cdde1354be0c219dfd96ddf1d22f1dd218e9c19de05"),
+        (true, 0, "408f2ea0f0080eebcd320cbb32bb70c2b26ddba80d"),
+        (true, 1, "488f2ea0d00802eb4dba03c3b24bac3e43bde3884e282cdac68ddab66de4b80d"),
+        (true, 2, "508f2ea0b00804734eb203c3ba432c3f43356cbcba1b34234584c33a44a4434bb4433625\
+             bb333c44be42433bb3bbc2b33b3c9bbb889c396e723262ac380acbb66da3b66ddb386edb\
+             c66ddbb44ddbb66ddbb46ddbb66ddbb66ddbb66ddbb671dbb66ddbb66ddb36"),
+    ];
+    for &(cut_out, tier, expected) in cases {
+        let mut rgba = Vec::new();
+        for y in 0..20i32 {
+            for x in 0..28i32 {
+                rgba.extend_from_slice(&match (x, y) {
+                    (9..12, _) => [250, 220, 30],
+                    (_, 6) => [30, 60, 240],
+                    (21.., 13..) => [235, 240, 238],
+                    _ => [22, 20, 28],
+                });
+                let outside = (x - 13).pow(2) + (y - 10).pow(2) > 70;
+                rgba.push(if cut_out && outside { 0 } else { 255 });
+            }
+        }
+        let hash = encode(28, 20, &rgba, Gamut::Srgb, tier);
+        let hex: String = hash.iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(hex, expected, "cut out: {cut_out}, tier {tier}");
+    }
+}
+
 #[test]
 fn encode_fully_transparent() {
     // Every pixel α = 0 → the alpha-weighted sum is zero, so the average must
