@@ -24,7 +24,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -54,7 +54,7 @@ jobs:
           - { dir: bindings/c/fuzz, target: c_handle }
           - { dir: bindings/c/fuzz, target: c_encode }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The repository pins `stable` (rust/rust-toolchain.toml); cargo-fuzz
       # needs nightly, and `cargo +nightly` below overrides the pin.
@@ -67,7 +67,7 @@ jobs:
           tool: cargo-fuzz@0.13.2
 
       - name: Cache Cargo
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -103,7 +103,7 @@ jobs:
 
       - name: Upload crash artifacts
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fuzz-artifacts-${{ matrix.target }}
           path: ${{ matrix.dir }}/artifacts/

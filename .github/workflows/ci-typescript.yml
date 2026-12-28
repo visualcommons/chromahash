@@ -28,7 +28,7 @@ jobs:
     # typescript/wasm/ before tsc + the test runner can consume it.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Rust toolchain + wasm target
         uses: dtolnay/rust-toolchain@stable
@@ -39,7 +39,7 @@ jobs:
         run: command -v wasm-pack >/dev/null 2>&1 || cargo install wasm-pack --locked
 
       - name: Cache Cargo
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -50,11 +50,11 @@ jobs:
       - name: Build WASM glue (staged into typescript/wasm/)
         run: wasm-pack build --target web bindings/wasm --out-dir ../../typescript/wasm
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
         with:
           version: 10
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
           cache: pnpm

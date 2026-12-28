@@ -41,7 +41,7 @@ jobs:
           - { runner: windows-latest, target: x86_64-pc-windows-msvc,    lib: chromahash_uniffi.dll,      plat: win_amd64,             zig: false }
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -50,17 +50,18 @@ jobs:
 
       - name: Install zig (Linux cross)
         if: matrix.zig
+        # Still on Node 20 at its newest release, v2.2.1. GitHub runs it on Node 24.
         uses: mlugg/setup-zig@v2
 
       - name: Install cargo-zigbuild
         if: matrix.zig
         run: command -v cargo-zigbuild >/dev/null 2>&1 || cargo install cargo-zigbuild --locked
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
 
       # Build the cdylib for this platform, generate the (platform-independent)
       # ctypes bindings, and stage both into the package — mirrors `mise run cbuild:python`
@@ -101,7 +102,7 @@ jobs:
           # a platform-specific native lib, so it is not pure-Python).
           uvx wheel tags --platform-tag ${{ matrix.plat }} --remove dist/*.whl
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pypi-wheel-${{ matrix.plat }}
           path: python/dist/*.whl
@@ -114,9 +115,9 @@ jobs:
       contents: read
       id-token: write # OIDC token for PyPI trusted publishing
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: pypi-wheel-*
           merge-multiple: true

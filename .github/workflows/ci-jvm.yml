@@ -17,13 +17,13 @@ jobs:
       run:
         working-directory: bindings/uniffi/jvm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache Cargo
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -32,13 +32,13 @@ jobs:
           key: ${{ runner.os }}-cargo-jvm-${{ hashFiles('bindings/uniffi/Cargo.toml') }}
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
 
       - name: Lint (ktlint)
         run: ./gradlew ktlintCheck

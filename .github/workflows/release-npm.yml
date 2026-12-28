@@ -34,7 +34,7 @@ jobs:
       contents: read
       id-token: write # OIDC token for npm trusted publishing + provenance
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Rust toolchain + wasm target
         uses: dtolnay/rust-toolchain@stable
@@ -56,11 +56,11 @@ jobs:
       - name: Drop wasm-pack's .gitignore so wasm/ ships in the tarball
         run: rm -f typescript/wasm/.gitignore
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
         with:
           version: 10
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"

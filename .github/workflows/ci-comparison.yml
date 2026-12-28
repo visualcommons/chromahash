@@ -21,13 +21,13 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
         with:
           version: 10
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
           cache: pnpm
@@ -46,7 +46,7 @@ jobs:
         run: command -v wasm-pack >/dev/null 2>&1 || cargo install wasm-pack --locked
 
       - name: Cache Cargo (wasm)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -85,7 +85,7 @@ jobs:
       # half-way still keeps what arrived, and re-running the job finishes it.
       - name: Restore the pinned corpus
         id: corpus
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             tools/comparison/fixtures/natural
@@ -99,7 +99,7 @@ jobs:
 
       - name: Keep the corpus, or as much of it as arrived
         if: always() && steps.corpus.outputs.cache-hit != 'true' && steps.fetch.outcome != 'skipped'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             tools/comparison/fixtures/natural
@@ -108,7 +108,7 @@ jobs:
 
       - name: Cache iqa-cli
         id: cache-iqa
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cargo/bin/iqa-cli
           key: iqa-cli-1.2.1-${{ runner.os }}
@@ -128,7 +128,7 @@ jobs:
       - name: The default tier's quality has not moved
         run: node tools/comparison/dist/rd-gate.js
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.24"
           cache-dependency-path: go/go.mod
@@ -147,14 +147,14 @@ jobs:
           CGO_ENABLED: "1"
         run: cd go && go build ./cmd/encode-stdin
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
 
       - name: Verify Python harness syntax
         run: python -m py_compile python/chromahash/encode_stdin.py
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "9.0"
 

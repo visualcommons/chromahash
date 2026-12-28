@@ -30,13 +30,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
         with:
           version: 10
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
           cache: pnpm
@@ -62,7 +62,7 @@ jobs:
       # host throttles the downloads half-way, so that a second run finishes.
       - name: Restore the pictures
         id: pictures
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: tools/comparison/fixtures/everyday
           key: everyday-${{ hashFiles('tools/comparison/fixtures/pins/everyday.json') }}
@@ -78,7 +78,7 @@ jobs:
 
       - name: Keep the pictures, or as many as arrived
         if: always() && steps.pictures.outputs.cache-hit != 'true' && steps.make.outcome != 'skipped'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: tools/comparison/fixtures/everyday
           key: ${{ steps.make.outcome == 'success' && steps.pictures.outputs.cache-primary-key || format('everyday-part-{0}-{1}', github.run_id, github.run_attempt) }}
@@ -96,7 +96,7 @@ jobs:
       - name: Build
         run: pnpm --prefix site run build
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: site
           path: site/dist
@@ -111,14 +111,14 @@ jobs:
       group: deploy-site
       cancel-in-progress: false
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: site
           path: dist
 
       # --branch=master makes this the production deployment.
       - name: Publish to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

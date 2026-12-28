@@ -45,7 +45,7 @@ jobs:
           - { runner: macos-26,      target: aarch64-apple-darwin,       plat: darwin_arm64 }
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -64,7 +64,7 @@ jobs:
           mkdir -p "stage/${{ matrix.plat }}"
           cp "bindings/c/target/${{ matrix.target }}/release/libchromahash_c.a" "stage/${{ matrix.plat }}/"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: go-lib-${{ matrix.plat }}
           path: stage
@@ -76,7 +76,7 @@ jobs:
     permissions:
       contents: write # create + push the go/<tag> subdirectory tag
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Skip if go/<tag> already exists
         id: check
@@ -89,7 +89,7 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: go-lib-*
           merge-multiple: true
@@ -107,7 +107,7 @@ jobs:
           mkdir -p go/include
           cp bindings/c/include/chromahash.h go/include/
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.24"
 
