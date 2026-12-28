@@ -27,7 +27,7 @@ architecture and the full set of build commands, and `spec/` for the format.
 - **Conventional commits**, enforced by the `commit-msg` hk hook and the
   `ci-commits` workflow (convco). Format `type(scope): description`; scope is one
   of `rust`, `c`, `ts`, `wasm`, `jvm`, `swift`, `go`, `py`, `csharp`, `android`,
-  `uniffi`, `spec`, `tools`, `comparison`.
+  `uniffi`, `spec`, `tools`, `comparison`, `site`.
 - **Do not hand-edit generated build outputs.** The UniFFI/wasm-bindgen-generated
   bindings (e.g. Kotlin under `bindings/uniffi/.../build/`, `typescript/wasm/`,
   `python/chromahash/_uniffi.py`) and the cross-compiled native libs are

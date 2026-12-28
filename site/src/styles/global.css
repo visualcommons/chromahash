@@ -1,0 +1,182 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f4f4f4, #1c1c1c);
+  --panel: light-dark(#e9e9e9, #272727);
+  --line: light-dark(#cfcfcf, #404040);
+  --text: light-dark(#1b1b1b, #ededed);
+  --quiet: light-dark(#5c5c5c, #a8a8a8);
+  --gap: clamp(0.75rem, 2vw, 1.5rem);
+  --section: clamp(4.5rem, 11vw, 9rem);
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 400 1.0625rem / 1.55 system-ui, sans-serif;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+h1,
+h2,
+h3,
+p,
+figure {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 620;
+  letter-spacing: -0.022em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.5rem, 7.2vw, 5.25rem);
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+h2 {
+  font-size: clamp(1.9rem, 4.4vw, 3.1rem);
+}
+
+h3 {
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+p {
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+code,
+pre {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+
+.wrap {
+  width: min(100% - 2 * clamp(1rem, 4vw, 3rem), 84rem);
+  margin-inline: auto;
+}
+
+.quiet {
+  color: var(--quiet);
+}
+
+.lede {
+  font-size: clamp(1.1rem, 1.7vw, 1.35rem);
+  line-height: 1.5;
+}
+
+.small {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+button,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: transparent;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover {
+  border-color: var(--text);
+}
+
+/* A placeholder with the picture above it, hidden until the frame is played. */
+.frame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: var(--ratio);
+  background: var(--panel);
+}
+
+.frame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.frame .real {
+  opacity: 0;
+}
+
+/* Wait on the placeholder, fade slowly, hold the picture, and go back. */
+.playing .frame .real {
+  animation: load-and-return 7s both;
+}
+
+@keyframes load-and-return {
+  0%,
+  14% {
+    opacity: 0;
+  }
+  48%,
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playing .frame,
+  .playing .frame .real {
+    animation-timing-function: step-end !important;
+  }
+}

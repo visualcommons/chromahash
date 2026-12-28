@@ -1,0 +1,29 @@
+{
+  "name": "chromahash-site",
+  "private": true,
+  "description": "The ChromaHash website",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "lint": "biome lint .",
+    "lint:fix": "biome lint --fix ."
+  },
+  "dependencies": {
+    "@visualcommons/chromahash": "link:../typescript",
+    "astro": "^7.5.3",
+    "blurhash": "^2.0.5",
+    "thumbhash": "^0.1.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@biomejs/biome": "^1.9.0",
+    "@types/node": "^25.4.0",
+    "typescript": "^5.7.0"
+  }
+}

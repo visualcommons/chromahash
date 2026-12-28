@@ -4,6 +4,9 @@
 
 chromahash is a multi-language library implementing a compact, high-fidelity Low Quality Image Placeholder (LQIP) format. All nine implementations are spec-compatible — identical input produces identical output across languages.
 
+**[See it on everyday pictures](https://chromahash.justinchung.net)**, beside
+ThumbHash, BlurHash and WebP, or try your own.
+
 ## Packages
 
 | Language | Package | Registry |

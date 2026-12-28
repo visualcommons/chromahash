@@ -1,0 +1,135 @@
+---
+/** Install and usage for one language at a time. */
+import { languages } from "../lib/install.ts";
+import { VERSION } from "../lib/project.ts";
+---
+
+<div class="use">
+  <fieldset>
+    <legend class="visually-hidden">Language</legend>
+    {
+      languages.map((l, i) => (
+        <label>
+          <input type="radio" name="language" value={l.id} checked={i === 0} />
+          <span>{l.name}</span>
+        </label>
+      ))
+    }
+  </fieldset>
+  {
+    languages.map((l) => (
+      <div class="panel" data-language={l.id}>
+        <h3 class="only-without-js">{l.name}</h3>
+        <pre tabindex="0"><code>{l.install}</code></pre>
+        <pre tabindex="0"><code>{l.use}</code></pre>
+      </div>
+    ))
+  }
+  {
+    VERSION.includes("-") && (
+      <p class="small quiet">
+        {VERSION} is a release candidate. Hashes made by 0.7 at 32 bytes or more
+        can’t be read by 0.8.
+      </p>
+    )
+  }
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>(".use");
+  const panels = root?.querySelectorAll<HTMLElement>(".panel") ?? [];
+  function show(language: string): void {
+    for (const panel of panels) {
+      panel.hidden = panel.dataset.language !== language;
+    }
+  }
+  if (root) {
+    root.classList.add("live");
+    const chosen = root.querySelector<HTMLInputElement>("input:checked");
+    if (chosen) show(chosen.value);
+    root.addEventListener("change", (event) => {
+      if (event.target instanceof HTMLInputElement) show(event.target.value);
+    });
+  }
+</script>
+
+<style>
+  .use {
+    display: grid;
+    gap: 1rem;
+  }
+
+  /* Without a script every language is listed, and there is nothing to pick. */
+  fieldset {
+    display: none;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .live fieldset {
+    display: flex;
+  }
+
+  .live .only-without-js {
+    display: none;
+  }
+
+  label {
+    position: relative;
+    display: inline-flex;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  label span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 0.95rem;
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+  }
+
+  input:checked + span {
+    background: var(--text);
+    border-color: var(--text);
+    color: var(--page);
+  }
+
+  input:focus-visible + span {
+    outline: 2px solid var(--text);
+    outline-offset: 3px;
+  }
+
+  .panel {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  pre {
+    margin: 0;
+    padding: 1.1rem 1.25rem;
+    overflow-x: auto;
+    border-radius: 0.4rem;
+    background: var(--panel);
+    line-height: 1.6;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+</style>

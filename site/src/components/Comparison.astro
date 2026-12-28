@@ -1,0 +1,74 @@
+---
+/** One picture in several formats, beside the original. */
+import { type Format, picture as find } from "../lib/pictures.ts";
+import Shown from "./Shown.astro";
+
+interface Props {
+  id: string;
+  formats: Format[];
+  heading: string;
+  text: string;
+  alt: string;
+}
+
+const { id, formats, heading, text, alt } = Astro.props;
+const picture = find(id);
+const cells = ["original", ...formats] as const;
+const tall = picture.height > picture.width * 1.15;
+---
+
+<article data-group>
+  <div class="about">
+    <div>
+      <h3>{heading}</h3>
+      <p class="quiet">{text}</p>
+    </div>
+    <button class="button small" type="button" data-replay hidden>
+      Replay loading
+    </button>
+  </div>
+  <div class:list={["cells", { tall, three: cells.length === 3 }]} style={`--cells: ${cells.length}`}>
+    {cells.map((format) => <Shown picture={picture} format={format} alt={alt} />)}
+  </div>
+</article>
+
+<style>
+  .about {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 0.75rem 2rem;
+    margin-bottom: 1rem;
+  }
+
+  .about > div {
+    flex: 1 1 20rem;
+  }
+
+  .about p {
+    margin-top: 0.25rem;
+  }
+
+  .cells {
+    display: grid;
+    grid-template-columns: repeat(var(--cells), minmax(0, 1fr));
+    gap: var(--gap);
+  }
+
+  /* Tall pictures would fill the screen at full width. */
+  .tall {
+    max-width: 64rem;
+  }
+
+  @media (max-width: 44rem) {
+    .cells {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+  }
+</style>

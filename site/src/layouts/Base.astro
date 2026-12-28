@@ -1,0 +1,95 @@
+---
+import "../styles/global.css";
+import { REPO, VERSION } from "../lib/project.ts";
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+const here = Astro.url.pathname.replace(/\/$/, "") || "/";
+const links = [
+  { href: "/gallery/", label: "Gallery" },
+  { href: "/try/", label: "Try your own" },
+];
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <slot name="head" />
+  </head>
+  <body>
+    <header class="wrap">
+      <a class="name" href="/" aria-current={here === "/" ? "page" : undefined}>ChromaHash</a>
+      <nav aria-label="Main">
+        {
+          links.map((l) => (
+            <a href={l.href} aria-current={`${here}/` === l.href ? "page" : undefined}>
+              {l.label}
+            </a>
+          ))
+        }
+        <a href={REPO}>GitHub</a>
+      </nav>
+    </header>
+    <main><slot /></main>
+    <footer class="wrap small quiet">
+      <p>
+        ChromaHash {VERSION}, free to use under the MIT or Apache 2.0 licence.
+        Pictures come from Wikimedia Commons and were made smaller for this site;
+        their authors and licences are in the <a href="/gallery/">gallery</a>.
+      </p>
+    </footer>
+  </body>
+</html>
+
+<style>
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1.5rem;
+    padding-block: 1.25rem;
+  }
+
+  .name {
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    text-decoration: none;
+  }
+
+  nav {
+    display: flex;
+    gap: clamp(1rem, 3vw, 1.75rem);
+  }
+
+  nav a {
+    padding-block: 0.4rem;
+    text-decoration: none;
+  }
+
+  nav a:hover,
+  nav a[aria-current] {
+    text-decoration: underline;
+  }
+
+  footer {
+    margin-top: var(--section);
+    padding-block: 2rem 3rem;
+    border-top: 1px solid var(--line);
+  }
+</style>

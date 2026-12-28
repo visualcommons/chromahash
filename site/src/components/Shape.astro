@@ -1,0 +1,121 @@
+---
+/** The space each format reserves for a picture, and the space it needs. */
+import { picture as find, fullUrl, placeholder, placeholderUrl } from "../lib/pictures.ts";
+
+interface Props {
+  id: string;
+  heading: string;
+  alt: string;
+}
+
+const { id, heading, alt } = Astro.props;
+const picture = find(id);
+/** Column width the difference is quoted for, a common phone's. */
+const COLUMN = 390;
+const needed = (COLUMN * picture.height) / picture.width;
+const formats = [
+  { format: "t1", name: "ChromaHash" },
+  { format: "thumbhash", name: "ThumbHash" },
+] as const;
+const shown = formats.map(({ format, name }) => {
+  const { width, height } = placeholder(picture, format);
+  const off = Math.round((COLUMN * height) / width - needed);
+  const words =
+    off === 0
+      ? "exactly right"
+      : `${Math.abs(off)} px too ${off > 0 ? "tall" : "short"}`;
+  return { format, name, width, height, words };
+});
+const real = `${picture.width} / ${picture.height}`;
+---
+
+<article data-group>
+  <h3>{heading}</h3>
+  <div class="pair">
+    {
+      shown.map((s) => (
+        <figure>
+          <div class="space" style={`--real: ${real}`}>
+            <div class="frame" style={`--ratio: ${s.width} / ${s.height}`}>
+              <img src={placeholderUrl(picture, s.format)} alt="" loading="lazy" />
+              <img class="real" src={fullUrl(picture)} alt="" loading="lazy" />
+            </div>
+            <div class="outline" />
+          </div>
+          <figcaption class="small">
+            <b>{s.name}</b>
+            <span class="quiet">{s.words}</span>
+          </figcaption>
+        </figure>
+      ))
+    }
+  </div>
+  <p class="visually-hidden">{alt}</p>
+  <button class="button small" type="button" data-replay hidden>Replay loading</button>
+</article>
+
+<style>
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--gap);
+    margin-block: 1rem;
+  }
+
+  /* Both in one cell, which is as tall as the taller of them. */
+  .space {
+    display: grid;
+    align-items: start;
+  }
+
+  .space > * {
+    grid-area: 1 / 1;
+  }
+
+  .outline {
+    aspect-ratio: var(--real);
+    border: 2px dashed var(--text);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* The frame takes the picture's shape as the picture arrives, as a page does. */
+  .playing .frame {
+    animation: reflow 7s both;
+  }
+
+  @keyframes reflow {
+    0%,
+    30% {
+      aspect-ratio: var(--ratio);
+    }
+    34%,
+    82% {
+      aspect-ratio: var(--real);
+    }
+    100% {
+      aspect-ratio: var(--ratio);
+    }
+  }
+
+  figcaption {
+    padding-top: 0.5rem;
+  }
+
+  b {
+    font-weight: 600;
+  }
+
+  figcaption span {
+    display: block;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+</style>

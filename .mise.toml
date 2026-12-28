@@ -55,6 +55,7 @@ description = "Install the packages the TypeScript code needs"
 run = [
   "pnpm --prefix typescript install --frozen-lockfile",
   "pnpm --prefix tools/comparison install --frozen-lockfile",
+  "pnpm --prefix site install --frozen-lockfile",
 ]
 
 [tasks.format]
@@ -63,7 +64,7 @@ alias = "format:fix"
 depends = [
   "format:rust", "format:c", "format:wasm", "format:ts", "format:jvm",
   "format:swift", "format:go", "format:python", "format:csharp", "format:android",
-  "format:compare", "format:gamutref", "format:fuzz",
+  "format:compare", "format:site", "format:gamutref", "format:fuzz",
 ]
 
 [tasks."format:check"]
@@ -71,7 +72,7 @@ description = "Check formatting (no writes) across all implementations"
 depends = [
   "format:check:rust", "format:check:c", "format:check:wasm", "format:check:ts",
   "format:check:jvm", "format:check:swift", "format:check:go", "format:check:python",
-  "format:check:csharp", "format:check:android", "format:check:compare",
+  "format:check:csharp", "format:check:android", "format:check:compare", "format:check:site",
   "format:check:gamutref", "format:check:fuzz",
 ]
 
@@ -79,7 +80,7 @@ depends = [
 description = "Lint all implementations"
 depends = [
   "lint:rust", "lint:c", "lint:wasm", "lint:ts", "lint:jvm",
-  "lint:go", "lint:python", "lint:csharp", "lint:android", "lint:compare",
+  "lint:go", "lint:python", "lint:csharp", "lint:android", "lint:compare", "lint:site",
   "lint:gamutref", "lint:fuzz",
 ]
 
@@ -88,7 +89,7 @@ description = "Auto-fix linting in all implementations"
 depends = [
   "lint:fix:rust", "lint:fix:c", "lint:fix:wasm", "lint:fix:ts", "lint:fix:jvm",
   "lint:fix:go", "lint:fix:python", "lint:fix:csharp",
-  "lint:fix:android", "lint:fix:compare", "lint:fix:gamutref", "lint:fix:fuzz",
+  "lint:fix:android", "lint:fix:compare", "lint:fix:site", "lint:fix:gamutref", "lint:fix:fuzz",
 ]
 
 [tasks.test]
@@ -563,18 +564,17 @@ run = [
 description = "Install iqa-cli (the iqa-rs metrics CLI) — needed for quality metrics"
 run = "cargo install iqa-cli --locked --version 1.2.1"
 
-# Emits output/report.html, output/report.json, and standalone images under
-# output/images/ (the HTML and JSON both reference them). Requires iqa-cli on
+# Emits output/report.json and the images it names under output/images/. Requires iqa-cli on
 # PATH — run `mise run install:iqa` once first. The harnesses are binding-backed,
 # so each language's native lib is staged first (the C + JVM harnesses self-build
 # inside the comparison tool).
 [tasks.compare]
-description = "Generate the LQIP comparison report"
+description = "Score every placeholder format and write the results as JSON"
 depends = ["build:compare", "cbuild:go", "cbuild:swift", "cbuild:ts", "cbuild:python", "cbuild:csharp"]
 run = "pnpm --prefix tools/comparison run compare"
 
 # Quality against size: every format's settings, and WebP, JPEG and AVIF at the
-# sizes of the ChromaHash tiers. Writes output/rd-report.{html,json}.
+# sizes of the ChromaHash tiers. Writes output/rd-report.json.
 [tasks."compare:rd"]
 description = "Generate the quality-against-size report"
 depends = ["build:compare"]

@@ -1,0 +1,221 @@
+---
+import Comparison from "../components/Comparison.astro";
+import Loading from "../components/Loading.astro";
+import Shape from "../components/Shape.astro";
+import Shown from "../components/Shown.astro";
+import Use from "../components/Use.astro";
+import home from "../data/homepage.json" with { type: "json" };
+import Base from "../layouts/Base.astro";
+import { type Format, picture } from "../lib/pictures.ts";
+import { REPO } from "../lib/project.ts";
+
+const sizes = [
+  {
+    format: "t0",
+    name: "Compact",
+    text: "When every byte counts. It loses the main shapes in about one picture of nine.",
+  },
+  {
+    format: "t1",
+    name: "Default",
+    text: "Start here. It loses the main shapes in about one picture of 27.",
+  },
+  {
+    format: "t2",
+    name: "Large",
+    text: "For large or prominent pictures. It kept the main shapes in every picture tested.",
+  },
+] as const;
+const cat = picture(home.sizes.id);
+---
+
+<Base
+  title="ChromaHash: image placeholders with the right colours and shape"
+  description="A 32-byte preview of a picture to show while the real one loads. Compare it with ThumbHash, BlurHash and WebP on everyday pictures."
+>
+  <noscript slot="head">
+    <style is:inline>
+      .library .real {
+        opacity: 1 !important;
+      }
+    </style>
+  </noscript>
+  <section class="wrap top">
+    <Loading ids={home.library} />
+    <h1>The right colours. The right shape.</h1>
+    <p class="lede">
+      ChromaHash turns a picture into 32 bytes. Store them with your data, and
+      show a soft preview at once while the real picture loads.
+    </p>
+  </section>
+
+  <section class="wrap">
+    <div class="intro">
+      <h2>It adds nothing that isn’t there</h2>
+      <p class="lede">
+        A few bytes can only hold a blur. That is fine, until the blur shows
+        colours the picture doesn’t have. On 160 everyday pictures, ThumbHash
+        invented a colour in 20 and BlurHash in 44. ChromaHash did in none.
+      </p>
+    </div>
+    <div class="stack">
+      {home.colours.map((c) => <Comparison {...c} formats={["t1", "thumbhash", "blurhash"]} />)}
+    </div>
+    <p class="small quiet note">
+      ChromaHash was built to avoid exactly this, and it uses about 11 bytes more than
+      ThumbHash. Its 21-byte size invented no colours either.
+      <a href={`${REPO}/tree/master/experiments/rivals`}>How this was measured</a>.
+    </p>
+  </section>
+
+  <section class="wrap">
+    <div class="intro">
+      <h2>It holds the right space</h2>
+      <p class="lede">
+        If a page doesn’t know a picture’s size, it has to guess, and jumps when
+        the picture arrives. ChromaHash stores the shape. Dashed lines show the
+        space each picture really needs.
+      </p>
+    </div>
+    <div class="shapes">
+      {home.shapes.map((s) => <Shape {...s} />)}
+    </div>
+    <p class="small quiet note">
+      Differences are for a column 390 px wide. The preview’s shape was more
+      than 5% off in 1 picture of 160, against 64 for ThumbHash. BlurHash stores
+      no shape at all. If your page already knows the size, use that instead.
+    </p>
+  </section>
+
+  <section class="wrap">
+    <div class="intro">
+      <h2>With 108 bytes, it takes on WebP</h2>
+      <p class="lede">
+        Below about 50 bytes, a WebP file can’t exist at all. At 108 bytes it can,
+        and ChromaHash holds its own: closer in colour on photographs, and level
+        on screenshots and posters.
+      </p>
+    </div>
+    <div class="stack">
+      {home.larger.map((c) => <Comparison {...c} formats={["t2", "webp"]} />)}
+    </div>
+    <p class="small quiet note">
+      Each WebP file is the best of many sizes and qualities that fit.
+      <a href={`${REPO}/tree/master/experiments/everyday`}>How this was measured</a>.
+      With more bytes than this to spend, use a small WebP or AVIF.
+    </p>
+  </section>
+
+  <section class="wrap">
+    <div class="intro">
+      <h2>Where it falls short</h2>
+      <p class="lede">
+        The pictures on this page were chosen by hand, so here are some that
+        don’t flatter it. The <a href="/gallery/">gallery</a> has the rest,
+        unchosen.
+      </p>
+    </div>
+    <div class="stack">
+      {home.weak.map((c) => <Comparison {...c} formats={c.formats as Format[]} />)}
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="intro">
+      <h2>Pick one of three sizes</h2>
+      <p class="lede">
+        All three show the right colours. A larger one keeps more of the layout.
+      </p>
+    </div>
+    <div class="sizes">
+      {
+        sizes.map((s) => (
+          <div>
+            <Shown picture={cat} format={s.format} alt="" />
+            <h3>{s.name}</h3>
+            <p class="quiet">{s.text}</p>
+          </div>
+        ))
+      }
+      <div>
+        <Shown picture={cat} format="original" alt={home.sizes.alt} />
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="use">
+    <div class="intro">
+      <h2>Use it</h2>
+      <p class="lede">
+        One Rust core sits behind every package, so the same pixels give the same
+        bytes in every language.
+      </p>
+    </div>
+    <Use />
+    <p class="small quiet note">
+      It also handles transparency and wide-gamut colour. There is a
+      <a href={`${REPO}/tree/master/bindings/c`}>C library</a> too, and a
+      <a href={`${REPO}/tree/master/spec`}>specification</a>. The format can
+      still change before version 1.0.
+    </p>
+  </section>
+</Base>
+
+<script>
+  import "../scripts/replay.ts";
+</script>
+
+<style>
+  section + section {
+    margin-top: var(--section);
+  }
+
+  .top {
+    padding-top: 0.5rem;
+  }
+
+  h1 {
+    margin-top: clamp(2rem, 5vw, 3.5rem);
+  }
+
+  .top .lede {
+    margin-top: 1.25rem;
+  }
+
+  .intro {
+    display: grid;
+    gap: 1rem;
+    margin-bottom: clamp(2rem, 5vw, 3.5rem);
+  }
+
+  .stack {
+    display: grid;
+    gap: clamp(2.75rem, 6vw, 4.5rem);
+  }
+
+  .shapes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: clamp(2.5rem, 5vw, 4rem);
+  }
+
+  .note {
+    margin-top: 2rem;
+  }
+
+  .sizes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2rem var(--gap);
+  }
+
+  .sizes h3 {
+    margin-top: 0.75rem;
+  }
+
+  @media (max-width: 44rem) {
+    .sizes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

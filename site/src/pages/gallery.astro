@@ -1,0 +1,177 @@
+---
+import excluded from "../data/excluded.json" with { type: "json" };
+import Base from "../layouts/Base.astro";
+import {
+  drawn,
+  fullUrl,
+  pictures,
+  placeholderUrl,
+} from "../lib/pictures.ts";
+import { REPO } from "../lib/project.ts";
+
+const kinds = [...new Set(pictures.map((p) => p.kind))];
+const formats = [
+  { value: "t1", label: "ChromaHash, 32 bytes" },
+  { value: "t0", label: "ChromaHash, 21 bytes" },
+  { value: "t2", label: "ChromaHash, 108 bytes" },
+  { value: "thumbhash", label: "ThumbHash" },
+  { value: "blurhash", label: "BlurHash" },
+  { value: "webp", label: "WebP, 108 bytes or fewer" },
+];
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+---
+
+<Base
+  title="Gallery: every test picture and its placeholder | ChromaHash"
+  description={`${pictures.length} everyday pictures, each beside its placeholder in ChromaHash, ThumbHash, BlurHash and WebP.`}
+>
+  <section class="wrap intro">
+    <h1>Every picture</h1>
+    <p class="lede">
+      These are the everyday pictures ChromaHash is tested on: phone snapshots,
+      pets, dinners, receipts and screenshots. A program drew {drawn} of them from
+      Wikimedia Commons without looking at any placeholder.
+    </p>
+    <details class="small quiet">
+      <summary>{excluded.length} of the {drawn} are left out</summary>
+      <p>
+        They are not suitable for a public page:
+        {excluded.map((e) => e.reason).join("; ")}. They still count in the
+        tests, and the <a href={`${REPO}/blob/master/tools/comparison/fixtures/pins/everyday.json`}>full list</a> names them.
+      </p>
+    </details>
+  </section>
+
+  <form class="wrap bar" hidden>
+    <label>Placeholder
+      <select name="format">
+        {formats.map((f) => <option value={f.value}>{f.label}</option>)}
+      </select>
+    </label>
+    <label>Kind of picture
+      <select name="kind">
+        <option value="">All</option>
+        {kinds.map((k) => <option value={k}>{upper(k)}</option>)}
+      </select>
+    </label>
+    <output class="small quiet"></output>
+  </form>
+
+  <ul class="wrap grid">
+    {
+      pictures.map((p) => {
+        const ratio = `--ratio: ${p.width} / ${p.height}`;
+        return (
+          <li data-id={p.id} data-kind={p.kind}>
+            <div class="pair">
+              <div class="frame" style={ratio}>
+                <img class="ph" src={placeholderUrl(p, "t1")} alt="" loading="lazy" />
+              </div>
+              <div class="frame" style={ratio}>
+                <img src={fullUrl(p)} alt={p.title} loading="lazy" />
+              </div>
+            </div>
+            <p class="credit quiet">
+              <a href={p.source}>{p.title}</a>, {p.author}, {p.licence}
+            </p>
+          </li>
+        );
+      })
+    }
+  </ul>
+</Base>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>("form.bar");
+  const items = [...document.querySelectorAll<HTMLLIElement>("li[data-id]")];
+  const count = form?.querySelector("output");
+
+  function show(): void {
+    if (!form || !count) return;
+    const wanted = new FormData(form);
+    const kind = wanted.get("kind");
+    let visible = 0;
+    for (const item of items) {
+      item.hidden = kind !== "" && item.dataset.kind !== kind;
+      if (!item.hidden) visible++;
+      const img = item.querySelector<HTMLImageElement>(".ph");
+      if (img) img.src = `/pictures/${item.dataset.id}-${wanted.get("format")}.png`;
+    }
+    count.value = `${visible} pictures`;
+  }
+
+  if (form) {
+    form.hidden = false;
+    form.addEventListener("change", show);
+    show();
+  }
+</script>
+
+<style>
+  .intro {
+    display: grid;
+    gap: 1.25rem;
+    padding-block: clamp(2rem, 6vw, 4.5rem) 2rem;
+  }
+
+  details p {
+    padding-top: 0.5rem;
+  }
+
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.5rem 1.25rem;
+    padding-block: 0.75rem;
+    background: var(--page);
+  }
+
+  label {
+    display: grid;
+    gap: 0.2rem;
+    font-size: 0.8125rem;
+    color: var(--quiet);
+  }
+
+  select {
+    min-height: 2.75rem;
+    max-width: 100%;
+    padding: 0 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+    background: var(--page);
+    color: var(--text);
+    font-size: 1rem;
+  }
+
+  output {
+    padding-bottom: 0.6rem;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    align-items: start;
+    gap: 2.25rem var(--gap);
+    margin-top: 1rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.25rem;
+  }
+
+  .credit {
+    margin-top: 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+</style>

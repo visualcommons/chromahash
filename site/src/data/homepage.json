@@ -1,0 +1,130 @@
+{
+  "library": [
+    "e43fad99bc",
+    "55ea19fb83",
+    "480e17ce8e",
+    "ff94b1317e",
+    "c17cb14a61",
+    "50482aaae7",
+    "8cdc8c2b59",
+    "15c39ac178",
+    "ceab2bf7fd"
+  ],
+  "colours": [
+    {
+      "id": "eb65c96395",
+      "heading": "Green that stays on the leaf",
+      "text": "Most of this picture is black. ThumbHash and BlurHash spread the green across it.",
+      "alt": "A succulent plant against a black background"
+    },
+    {
+      "id": "e9c41754fa",
+      "heading": "No purple on a white plate",
+      "text": "BlurHash tints the corners purple and green. Neither colour is in the picture.",
+      "alt": "A slice of chocolate cake with a white Happy Birthday disc on a plate"
+    },
+    {
+      "id": "5a0db23f62",
+      "heading": "A calm sky stays calm",
+      "text": "ThumbHash draws pale bands in the sky. BlurHash turns the field a vivid green with a dark hole in it.",
+      "alt": "A rice field under a clear evening sky"
+    },
+    {
+      "id": "6ab9b60eb1",
+      "heading": "The ticket stands out from the ground",
+      "text": "At this size nothing is sharp, but the green still belongs to the ticket.",
+      "alt": "A green arcade ticket lying on dark gravel"
+    },
+    {
+      "id": "6431710ed5",
+      "heading": "A book, not a hole",
+      "text": "BlurHash overshoots: the cover goes black and coloured rings appear around it.",
+      "alt": "An old brown leather book on a white background"
+    }
+  ],
+  "shapes": [
+    {
+      "id": "3a11c4f23b",
+      "heading": "A tall photo from a motorbike",
+      "alt": "A road between trees with a motorbike mirror in front"
+    },
+    {
+      "id": "4a2148ae78",
+      "heading": "A book cover",
+      "alt": "A red book cover with gold decoration"
+    },
+    {
+      "id": "c5078bacc6",
+      "heading": "A phone screenshot",
+      "alt": "A phone screenshot of a news app"
+    }
+  ],
+  "larger": [
+    {
+      "id": "8cdc8c2b59",
+      "heading": "Knitting",
+      "text": "WebP keeps firmer edges, and shows its pixels. ChromaHash stays smooth.",
+      "alt": "A knitted hexagon in red, green and blue stripes"
+    },
+    {
+      "id": "e43fad99bc",
+      "heading": "A burger",
+      "text": "The same trade again: harder steps on one side, a soft blur on the other.",
+      "alt": "A burger in brown paper"
+    },
+    {
+      "id": "15c39ac178",
+      "heading": "A beach",
+      "text": "Here there is little between them.",
+      "alt": "A sandy beach with a row of coloured flags"
+    }
+  ],
+  "weak": [
+    {
+      "id": "32a707ee0c",
+      "heading": "Straight edges",
+      "text": "WebP wins this one: the window frame keeps its corners. ChromaHash rounds them off.",
+      "alt": "A view of the sea through a dark window frame",
+      "formats": ["t2", "webp"]
+    },
+    {
+      "id": "5279820609",
+      "heading": "A thin post",
+      "text": "ThumbHash shows the post more clearly than ChromaHash does here.",
+      "alt": "A direction sign on a thin black post against a pink wall",
+      "formats": ["t1", "thumbhash", "blurhash"]
+    },
+    {
+      "id": "3776b1dc53",
+      "heading": "Small bright lights",
+      "text": "Every format here loses the fireworks. A few dozen bytes hold broad shapes, not sparks.",
+      "alt": "Fireworks over dark water",
+      "formats": ["t1", "thumbhash", "blurhash"]
+    },
+    {
+      "id": "ceab2bf7fd",
+      "heading": "Text",
+      "text": "No placeholder this small can hold a receipt. More bytes hardly help.",
+      "alt": "A printed shop receipt",
+      "formats": ["t1", "t2", "webp"]
+    }
+  ],
+  "sizes": {
+    "id": "bc631b8513",
+    "alt": "A black and white cat asleep on a brown blanket"
+  },
+  "try": [
+    {
+      "id": "480e17ce8e",
+      "name": "a cat"
+    },
+    {
+      "id": "50482aaae7",
+      "name": "a wet window"
+    },
+    {
+      "id": "ceab2bf7fd",
+      "name": "a receipt"
+    }
+  ]
+}

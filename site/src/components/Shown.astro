@@ -1,0 +1,63 @@
+---
+/** One picture as one format shows it, with the name and size below. */
+import {
+  FORMATS,
+  type Format,
+  type Picture,
+  fullUrl,
+  placeholder,
+  placeholderUrl,
+} from "../lib/pictures.ts";
+
+interface Props {
+  picture: Picture;
+  format: Format | "original";
+  alt: string;
+}
+
+const { picture, format, alt } = Astro.props;
+const shown = format === "original" ? null : placeholder(picture, format);
+const ratio = `--ratio: ${picture.width} / ${picture.height}`;
+---
+
+<figure>
+  {
+    format === "original" ? (
+      <div class="frame" style={ratio}>
+        <img src={fullUrl(picture)} alt={alt} loading="lazy" />
+      </div>
+    ) : (
+      <div class="frame" style={ratio}>
+        <img src={placeholderUrl(picture, format)} alt="" loading="lazy" />
+        <img class="real" src={fullUrl(picture)} alt="" loading="lazy" />
+      </div>
+    )
+  }
+  <figcaption class="small">
+    {
+      format === "original" || shown === null ? (
+        <b>Original</b>
+      ) : (
+        <>
+          <b>{FORMATS[format].name}</b>
+          <span class="quiet">
+            {shown.bytes} {FORMATS[format].unit}
+          </span>
+        </>
+      )
+    }
+  </figcaption>
+</figure>
+
+<style>
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5em;
+    padding-top: 0.5rem;
+  }
+
+  b {
+    font-weight: 600;
+  }
+</style>

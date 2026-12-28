@@ -1,0 +1,54 @@
+---
+/** A small photo library, loading from its placeholders. */
+import { fullUrl, picture as find, placeholderUrl } from "../lib/pictures.ts";
+
+interface Props {
+  ids: string[];
+}
+
+const pictures = Astro.props.ids.map(find);
+---
+
+<div class="library" data-group data-autoplay>
+  <div class="rows">
+    {
+      pictures.map((p, i) => (
+        <div
+          class="frame"
+          style={`--ratio: ${p.width} / ${p.height}; --grow: ${p.width / p.height}; --turn: ${(i * 5) % pictures.length}`}
+        >
+          <img src={placeholderUrl(p, "t1")} alt="" />
+          <img class="real" src={fullUrl(p)} alt="" />
+        </div>
+      ))
+    }
+  </div>
+  <button class="button small" type="button" data-replay hidden>Replay loading</button>
+</div>
+
+<style>
+  .rows {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  /* Widths follow the shapes, so that every picture in a row has one height. */
+  .frame {
+    flex: var(--grow) 1 calc(var(--grow) * clamp(7rem, 17vw, 15rem));
+  }
+
+  .library.playing .real {
+    animation: load 2.4s calc(1.6s + var(--turn) * 0.28s) ease-in-out both;
+  }
+
+  @keyframes load {
+    to {
+      opacity: 1;
+    }
+  }
+
+  button {
+    margin-top: 1rem;
+  }
+</style>

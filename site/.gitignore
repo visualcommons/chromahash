@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.astro/
+
+# Made by `mise run site:pictures`
+public/pictures/
+src/generated/

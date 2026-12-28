@@ -1,0 +1,42 @@
+# ─── Website ────────────────────────────────────────────────────────────────
+
+[tasks."format:site"]
+description = "Format the website's TypeScript (Biome)"
+alias = "format:fix:site"
+run = "pnpm --prefix site run format"
+
+[tasks."format:check:site"]
+description = "Check the website's formatting (Biome)"
+run = "pnpm --prefix site run format:check"
+
+[tasks."lint:site"]
+description = "Lint the website's TypeScript (Biome)"
+run = "pnpm --prefix site run lint"
+
+[tasks."lint:fix:site"]
+description = "Auto-fix the website's lint findings (Biome)"
+run = "pnpm --prefix site run lint:fix"
+
+# The first run downloads 320 pictures from Wikimedia at the pace it asks for,
+# which takes a while. Run it again after an encoder change.
+[tasks."site:pictures"]
+description = "Make every picture and placeholder the website shows"
+depends = ["build:compare"]
+run = [
+  "cargo build --manifest-path rust/Cargo.toml --release --example encode_stdin",
+  "node tools/comparison/dist/site-data.js",
+]
+
+# These need `mise run site:pictures` and `mise run cbuild:ts` once, so they stay
+# out of `build` and `test`. The Website workflow runs them.
+[tasks."dev:site"]
+description = "Serve the website with live reload, on every network interface"
+run = "pnpm --prefix site run dev --host 0.0.0.0"
+
+[tasks."build:site"]
+description = "Build the website into site/dist"
+run = "pnpm --prefix site run build"
+
+[tasks."check:site"]
+description = "Type-check the website and test its data"
+run = ["pnpm --prefix site run check", "pnpm --prefix site run test"]
