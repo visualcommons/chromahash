@@ -40,9 +40,6 @@ pub fn selection_key(px: u64, py: u64, a_q12: i64, h_q12: i64) -> u64 {
     let s = (px * px) as i64;
     let t = (py * py) as i64;
     let p = s + t;
-    if a_q12 == 0 && h_q12 == 0 {
-        return (p as u64) << 16;
-    }
     let x = (s - t) * SEL_ONE / p;
     let u = (SEL_ONE + a_q12) * SEL_ONE - ((a_q12 * x * x) >> SEL_Q);
     let v = SEL_ONE * SEL_ONE + h_q12 * x;

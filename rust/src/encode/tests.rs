@@ -29,15 +29,12 @@ fn cached_eotf_lut_is_the_built_one_for_every_gamut() {
     ];
     for _ in 0..2 {
         for g in gamuts {
-            let (cached, built) = (pixels::linear_table(g), pixels::build_linear_table(g));
+            let (cached, built) = (grid::linear_table(g), grid::build_linear_table(g));
             for (i, (c, b)) in cached.iter().zip(built.iter()).enumerate() {
                 assert_eq!(c.to_bits(), b.to_bits(), "{g:?} entry {i}");
             }
             // A second call returns the same table, not a rebuilt one.
-            assert!(std::ptr::eq(
-                pixels::linear_table(g),
-                pixels::linear_table(g)
-            ));
+            assert!(std::ptr::eq(grid::linear_table(g), grid::linear_table(g)));
         }
     }
 }
@@ -163,7 +160,7 @@ fn encode_golden_gradients() {
         255, 255, 0, 0, 255,
     ];
     #[rustfmt::skip]
-    let h8x4 = [8, 159, 72, 166, 141, 120, 245, 128, 131, 53, 165, 222, 225, 157, 225, 221, 221, 221, 221, 221, 29, 58, 78, 219, 182, 109, 19, 168, 105, 219, 182, 109];
+    let h8x4 = [8, 159, 72, 166, 173, 120, 53, 69, 135, 49, 165, 222, 225, 157, 225, 221, 221, 221, 221, 221, 29, 58, 78, 219, 182, 109, 19, 168, 109, 219, 182, 109];
     assert_eq!(encode_default(8, 4, &g8x4, Gamut::Srgb).as_ref(), &h8x4);
 
     let g4x8: [u8; 128] = [
@@ -176,7 +173,7 @@ fn encode_golden_gradients() {
         0, 255, 255, 0, 0, 255,
     ];
     #[rustfmt::skip]
-    let h4x8 = [8, 96, 201, 38, 142, 136, 49, 176, 28, 164, 250, 205, 33, 222, 217, 221, 221, 157, 221, 221, 93, 133, 113, 219, 182, 109, 131, 52, 109, 220, 182, 109];
+    let h4x8 = [8, 96, 201, 38, 142, 128, 49, 176, 28, 164, 250, 209, 33, 222, 217, 221, 221, 157, 221, 221, 93, 133, 113, 219, 182, 109, 131, 52, 109, 220, 182, 109];
     assert_eq!(encode_default(4, 8, &g4x8, Gamut::Srgb).as_ref(), &h4x8);
 }
 
@@ -199,8 +196,46 @@ fn encode_golden_alpha() {
         0, 0, 255, 0, 255, 0, 0, 255, 0, 0, 255, 0, 255, 0, 0, 255,
     ];
     #[rustfmt::skip]
-    let expected = [72, 128, 208, 116, 22, 0, 0, 132, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 109, 219, 182, 117, 219, 214, 117, 219, 54, 111, 155, 55, 15];
+    let expected = [72, 128, 208, 116, 22, 0, 0, 148, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 109, 219, 182, 113, 219, 198, 113, 219, 54, 110, 27, 55, 14];
     assert_eq!(encode_default(8, 8, &cb, Gamut::Srgb).as_ref(), &expected);
+}
+
+/// Bright bars and a white block on near-black, optionally cut out to a disc:
+/// hard edges that ring, so every part of the correction loop decides
+/// something. The expected bytes come from spec/reference.py.
+#[test]
+fn encode_golden_hard_edges() {
+    #[rustfmt::skip]
+    let cases: &[(bool, u8, &str)] = &[
+        (false, 0, "008f2d2050098848b106cde16516239e6516dd6005"),
+        (false, 1, "088f2d2010198a04f5c2cc9da5565f9e596a955d96d6b1dbb66d6930622aa7b1"),
+        (false, 2, "108f2d205009ca214c57800c73aed2c4e17c6ccdcbd87373cde822648f40d7dc8b0f41d8\
+             5e7ceeddf71c84adbde79e7dd0c5f71e64303ef79c7baf39e5a27beebdf71e844fc11761\
+             95133be5a65e2a589661c9d5a1ed5cdde1354be0c219dfd96ddf1d22f1dd218e9c19de05"),
+        (true, 0, "408f2ea0f0080eebcd320cbb32bb70c2b26ddba80d"),
+        (true, 1, "488f2ea0d00802eb4dba03c3b24bac3e43bde3884e282cdac68ddab66de4b80d"),
+        (true, 2, "508f2ea0b00804734eb203c3ba432c3f43356cbcba1b34234584c33a44a4434bb4433625\
+             bb333c44be42433bb3bbc2b33b3c9bbb889c396e723262ac380acbb66da3b66ddb386edb\
+             c66ddbb44ddbb66ddbb46ddbb66ddbb66ddbb66ddbb671dbb66ddbb66ddb36"),
+    ];
+    for &(cut_out, tier, expected) in cases {
+        let mut rgba = Vec::new();
+        for y in 0..20i32 {
+            for x in 0..28i32 {
+                rgba.extend_from_slice(&match (x, y) {
+                    (9..12, _) => [250, 220, 30],
+                    (_, 6) => [30, 60, 240],
+                    (21.., 13..) => [235, 240, 238],
+                    _ => [22, 20, 28],
+                });
+                let outside = (x - 13).pow(2) + (y - 10).pow(2) > 70;
+                rgba.push(if cut_out && outside { 0 } else { 255 });
+            }
+        }
+        let hash = encode(28, 20, &rgba, Gamut::Srgb, tier);
+        let hex: String = hash.iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(hex, expected, "cut out: {cut_out}, tier {tier}");
+    }
 }
 
 #[test]
@@ -236,28 +271,127 @@ fn encode_alpha_gradient() {
     assert_eq!(encode_default(w, h, &rgba, Gamut::Srgb).as_ref(), &expected);
 }
 
-/// With 4 bits and µ = 5 the levels run 0, 0.0583, 0.1337, 0.2310. Rounding
-/// 0.182 on the companded scale picks 0.2310, but 0.1337 is nearer.
+/// Every pixel's shares, and every cell's, add up to the same total.
 #[test]
-fn nearest_code_is_judged_by_the_decoded_value() {
-    let law = MuLaw::new(4, 5.0);
-    assert_eq!(law.quantize(0.182), 10);
-    assert_eq!(quantize::nearest(&law, 0.182, 1.0), 9);
-    assert_eq!(quantize::nearest(&law, -0.182, 1.0), 5);
-    assert_eq!(
-        quantize::nearest(&law, 0.091, 0.5),
-        9,
-        "relative to the scale"
-    );
-    let extremes = [-9.0, 9.0].map(|v| quantize::nearest(&law, v, 1.0));
-    assert_eq!(extremes, [0, 14]);
+fn shares_divide_a_line_evenly() {
+    for (n, cells) in [(1, 1), (7, 1), (7, 3), (6, 3), (9, 8), (64, 64)] {
+        let shares = grid::shares(n, cells);
+        let mut got = vec![0.0; cells];
+        for parts in &shares {
+            assert_eq!(parts.iter().map(|p| p.1).sum::<f64>(), cells as f64);
+            for &(cell, share) in parts {
+                assert!(share > 0.0);
+                got[cell] += share;
+            }
+        }
+        assert_eq!(got, vec![n as f64; cells], "{n} into {cells}");
+    }
+    assert_eq!(grid::shares(3, 2)[1], [(0, 1.0), (1, 1.0)]);
 }
 
-fn spectrum(ac: &[f64]) -> Spectrum {
-    Spectrum {
-        dc: 0.0,
-        ac: ac.to_vec(),
-        scale: ac.iter().fold(0.0, |m: f64, v| m.max(v.abs())),
+/// Black and white average to half the light, which is far brighter than half
+/// way between the two levels.
+#[test]
+fn a_cell_holds_the_average_light() {
+    let mut rgba = solid(2, 1, 0, 0, 0, 255);
+    rgba[4..7].fill(255);
+    let grid = Grid::new(&rgba, (2, 1), (1, 1), Gamut::Srgb);
+    assert_eq!(grid.channels.len(), 3);
+    let want = 0.5f64.cbrt();
+    assert!(
+        (grid.channels[0][0] - want).abs() < 1e-7,
+        "{}",
+        grid.channels[0][0]
+    );
+}
+
+/// The hidden colour of a transparent pixel must not show anywhere.
+#[test]
+fn transparent_pixels_have_no_colour() {
+    let picture = |hidden: u8| {
+        let mut rgba = solid(4, 2, 200, 60, 40, 255);
+        rgba[..12].copy_from_slice(&[hidden, 0, hidden, 0, 90, 90, 90, 128, 0, hidden, 0, 0]);
+        Grid::new(&rgba, (4, 2), (3, 2), Gamut::Srgb).channels
+    };
+    let grid = picture(0);
+    assert_eq!(grid, picture(255));
+    assert_eq!(grid.len(), 4);
+    // Three pixels into two cells: the first cell is 3/4 hidden and 1/4 half
+    // visible.
+    assert!((grid[3][0] - 0.25 * 128.0 / 255.0).abs() < 1e-15);
+}
+
+fn planes(l: &[f64], a: &[f64], b: &[f64]) -> Vec<Vec<f64>> {
+    vec![l.to_vec(), a.to_vec(), b.to_vec()]
+}
+
+#[test]
+fn only_what_is_outside_the_nearby_range_is_corrected() {
+    // Twenty cells in a row: one bright red cell at 0, the rest dark grey.
+    let mut l = [0.2; 20];
+    let mut a = [0.0; 20];
+    (l[0], a[0]) = (0.6, 0.2);
+    let target = planes(&l, &a, &[0.0; 20]);
+    let grid = Grid {
+        w: 20,
+        h: 1,
+        channels: target.clone(),
+    };
+    let limits = Limits::new(&target, &grid);
+    let at = |i: usize, l: f64, a: f64, b: f64| {
+        limits.correction(i, &planes(&[l; 20], &[a; 20], &[b; 20]))
+    };
+    let near = |got: [f64; 4], want: [f64; 4]| {
+        assert!(
+            got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-12),
+            "{got:?} for {want:?}"
+        );
+    };
+    near(at(8, 0.5, 0.15, 0.0), [0.0; 4]);
+    near(at(9, 0.5, 0.15, 0.0), [-0.3, -0.15, 0.0, 0.0]);
+    near(at(8, 0.1, -0.05, 0.0), [0.1, 0.05, 0.0, 0.0]);
+    // Between red and grey nothing is as yellow as this. The diagonal is
+    // further out than b alone would be, so both a and b move.
+    near(at(0, 0.2, 0.2, 0.1), [0.0, 0.0, -0.1, 0.0]);
+    near(at(9, 0.2, 0.1, 0.1), [0.0, -0.1, -0.1, 0.0]);
+}
+
+/// The reach is the same down a column as along a row.
+#[test]
+fn the_range_reaches_eight_cells_both_ways() {
+    for (w, h) in [(20, 1), (1, 20)] {
+        let mut l = [0.2; 20];
+        l[10] = 0.9;
+        let target = planes(&l, &[0.0; 20], &[0.0; 20]);
+        let limits = Limits::new(
+            &target,
+            &Grid {
+                w,
+                h,
+                channels: target.clone(),
+            },
+        );
+        let shown = planes(&[0.9; 20], &[0.0; 20], &[0.0; 20]);
+        let clean: Vec<usize> = (0..20)
+            .filter(|&i| limits.correction(i, &shown)[0] == 0.0)
+            .collect();
+        assert_eq!(clean, (2..=18).collect::<Vec<_>>(), "{w}x{h}");
+    }
+}
+
+#[test]
+fn seen_clips_to_what_a_screen_shows() {
+    let mut shown = seen(vec![
+        vec![1.3, 0.5],
+        vec![0.0, 0.01],
+        vec![0.0, 0.02],
+        vec![-0.2, 1.2],
+    ]);
+    let opacity = shown.pop().unwrap();
+    assert_eq!(opacity, [0.0, 1.0]);
+    let want = [[1.0, 0.5], [0.0, 0.01], [0.0, 0.02]];
+    for (got, want) in shown.iter().flatten().zip(want.iter().flatten()) {
+        assert!((got - want).abs() < 1e-6, "{got} for {want}");
     }
 }
 
@@ -265,43 +399,88 @@ fn spectrum(ac: &[f64]) -> Spectrum {
 #[test]
 fn the_scale_search_finds_the_smallest_error() {
     let law = MuLaw::new(4, 5.0);
-    let spec = spectrum(&[0.3, -0.12, 0.05, 0.21, -0.27, 0.1853]);
-    let loss = |code: u32| -> f64 {
+    let ac = [0.3, -0.12, 0.05, 0.21, -0.27, 0.1853];
+    let codes = |code: u32| -> Vec<u32> {
         let scale = scale_value(code, 6, 0.5);
-        let decoded = |v: f64| law.dequantize(quantize::nearest(&law, v, scale)) * scale;
-        spec.ac.iter().map(|&v| (decoded(v) - v).powi(2)).sum()
+        ac.iter().map(|&v| law.nearest(v, scale)).collect()
     };
-    let (code, codes) = quantize::fit_scale(&spec, &law, 6, 0.5);
-    assert_ne!(code, 38, "premise: the peak alone would pick 38");
+    let read = |code: u32| -> Vec<f64> {
+        let scale = scale_value(code, 6, 0.5);
+        codes(code)
+            .iter()
+            .map(|&q| law.dequantize(q) * scale)
+            .collect()
+    };
+    let loss = |code: u32| -> f64 {
+        read(code)
+            .iter()
+            .zip(ac)
+            .map(|(d, v)| (d - v).powi(2))
+            .sum()
+    };
+    let got = fit(&ac, &law, 6, 0.5);
+    assert_ne!(got.scale, 38, "premise: the peak alone would pick 38");
     for other in 1..64 {
-        assert!(loss(code) <= loss(other), "{other} beats {code}");
         assert!(
-            other >= code || loss(other) > loss(code),
+            loss(got.scale) <= loss(other),
+            "{other} beats {}",
+            got.scale
+        );
+        assert!(
+            other >= got.scale || loss(other) > loss(got.scale),
             "a tie keeps the lower"
         );
     }
-    let scale = scale_value(code, 6, 0.5);
-    let want: Vec<u32> = spec
-        .ac
-        .iter()
-        .map(|&v| quantize::nearest(&law, v, scale))
-        .collect();
-    assert_eq!(codes, want);
+    assert_eq!((got.codes, got.ac), (codes(got.scale), read(got.scale)));
 }
 
 #[test]
 fn a_flat_channel_is_all_centre_codes() {
     let law = MuLaw::new(4, 5.0);
-    let flat = spectrum(&[0.0, 0.0]);
-    assert_eq!(quantize::fit_scale(&flat, &law, 6, 0.5), (0, vec![7, 7]));
-    assert_eq!(quantize::by_peak(&flat, &law), [7, 7]);
+    let flat = fit(&[0.0, 9.9e-11], &law, 6, 0.5);
+    assert_eq!(
+        (flat.scale, flat.codes, flat.ac),
+        (0, vec![7, 7], vec![0.0, 0.0])
+    );
+    // The floor is strict.
+    assert_eq!(fit(&[0.0, -1e-10], &law, 6, 0.5).scale, 1);
 }
 
+/// A black square on white. Without corrections the white around it ripples
+/// down to a visible grey.
 #[test]
-fn alpha_codes_are_relative_to_the_peak() {
-    let law = MuLaw::new(3, 5.0);
+fn flat_areas_beside_an_edge_stay_flat() {
+    let mut rgba = solid(64, 64, 255, 255, 255, 255);
+    for y in 24..40 {
+        for x in 24..40 {
+            rgba[(y * 64 + x) * 4..][..3].fill(0);
+        }
+    }
+    for (tier, darkest) in [(0, 235), (1, 235), (2, 235)] {
+        let hash = encode(64, 64, &rgba, Gamut::Srgb, tier);
+        let (w, h, out) = crate::decode::decode(&hash, u32::MAX, u32::MAX, Gamut::Srgb);
+        // Rows further than the reach from the square.
+        let clear = h as usize * 24 / 64 - 8;
+        let got = out[..clear * w as usize * 4].iter().min().copied();
+        assert!(got.is_none_or(|v| v >= darkest), "tier {tier}: {got:?}");
+    }
+}
+
+/// Scales 1 and 2 both miss 1.5 by a half, so the lower one is written.
+#[test]
+fn a_tie_between_scales_keeps_the_lower_one() {
+    let law = MuLaw::from_values(vec![-1.0, 0.0, 1.0, 1.0]);
+    let coded = quantize::fit(&[1.5], &law, 2, 3.0);
     assert_eq!(
-        quantize::by_peak(&spectrum(&[0.2, -0.2, 0.0]), &law),
-        [6, 0, 3]
+        (coded.scale, coded.codes, coded.ac),
+        (1, vec![2], vec![1.0])
     );
+}
+
+/// Only a channel below the noise threshold is written as flat.
+#[test]
+fn a_channel_at_the_noise_threshold_is_not_flat() {
+    let law = MuLaw::new(4, 5.0);
+    assert_eq!(quantize::fit(&[0.9e-10], &law, 5, 0.5).scale, 0);
+    assert_eq!(quantize::fit(&[1e-10], &law, 5, 0.5).scale, 1);
 }

@@ -1,21 +1,100 @@
 //! Image to hash (spec §10).
 
 mod dc;
-mod pixels;
+mod grid;
+mod limits;
 mod quantize;
 #[cfg(test)]
 mod tests;
 
-use crate::aspect::encode_aspect;
+use crate::aspect::{decode_output_size, encode_aspect};
 use crate::constants::{
-    A_SCALE_BITS, ALPHA_DC_BITS, ALPHA_SCALE_BITS, AcLayout, B_SCALE_BITS, Gamut, L_SCALE_BITS,
-    MAX_ALPHA_SCALE, MAX_C_SCALE, MAX_L_SCALE, MAX_TIER, MU_C, MU_L, ac_layout, body_len_bytes,
-    is_valid_tier,
+    A_SCALE_BITS, ALPHA_DC_BITS, ALPHA_SCALE_BITS, AcField, B_SCALE_BITS, CORRECTIONS,
+    FALSE_DETAIL_WEIGHT, Gamut, L_SCALE_BITS, MAX_ALPHA_SCALE, MAX_C_SCALE, MAX_L_SCALE, MAX_TIER,
+    MU_C, MU_L, TAPER, ac_layout, body_len_bytes, is_valid_tier,
 };
-use crate::dct::{CosTable, Spectrum, forward};
-use crate::header::{Header, unit_code};
+use crate::dct::Transform;
+use crate::header::{Header, dc_values, unit_code, unit_value};
 use crate::mulaw::MuLaw;
 use crate::select::SelectionOrder;
+use grid::Grid;
+use limits::{Limits, seen};
+use quantize::{Coded, fit};
+
+/// The channel after L, a and b.
+const OPACITY: usize = 3;
+
+/// How one channel is stored.
+struct Field {
+    count: usize,
+    bits: u32,
+    law: MuLaw,
+    scale_bits: u32,
+    max_scale: f64,
+}
+
+/// The attempt that shows the picture best (spec §10.4).
+///
+/// Each attempt is decoded the way a viewer would see it. Wherever it shows a
+/// colour that is nowhere near in the picture, what would remove that colour is
+/// added to the next attempt's coefficients.
+///
+/// Opacity is not tapered, and all of its error is added. It ends hard at 0
+/// and 1, so overshooting costs nothing and gives a sharper outline.
+fn search(
+    grid: &Grid,
+    dct: &Transform,
+    fields: &[Field],
+    dc: &[f64],
+    mut wanted: Vec<Vec<f64>>,
+) -> Vec<Coded> {
+    let target = seen(grid.channels.clone());
+    let limits = Limits::new(&target, grid);
+    for ac in &mut wanted[..OPACITY] {
+        let count = ac.len() as f64;
+        for (j, v) in ac.iter_mut().enumerate() {
+            *v *= 1.0 - TAPER * (j + 1) as f64 / count;
+        }
+    }
+
+    let mut attempts = Vec::with_capacity(CORRECTIONS + 1);
+    for _ in 0..=CORRECTIONS {
+        let coded: Vec<Coded> = wanted
+            .iter()
+            .zip(fields)
+            .map(|(ac, f)| fit(ac, &f.law, f.scale_bits, f.max_scale))
+            .collect();
+        let decoded = coded.iter().zip(dc);
+        let shown = seen(decoded.map(|(c, &dc)| dct.inverse(dc, &c.ac)).collect());
+
+        let mut corrections = vec![Vec::with_capacity(target[0].len()); fields.len()];
+        let mut error = 0.0;
+        let mut false_detail = 0.0;
+        for i in 0..target[0].len() {
+            let beyond = limits.correction(i, &shown);
+            for (c, plane) in corrections.iter_mut().enumerate() {
+                let off = target[c][i] - shown[c][i];
+                error += off * off;
+                false_detail += beyond[c] * beyond[c];
+                plane.push(if c == OPACITY {
+                    beyond[c] + off
+                } else {
+                    beyond[c]
+                });
+            }
+        }
+        attempts.push((error + FALSE_DETAIL_WEIGHT * false_detail, coded));
+        for (ac, plane) in wanted.iter_mut().zip(&corrections) {
+            let (_, by) = dct.forward(plane, ac.len());
+            for (v, by) in ac.iter_mut().zip(by) {
+                *v += by;
+            }
+        }
+    }
+    // `min_by` keeps the first of equals.
+    let best = attempts.into_iter().min_by(|a, b| a.0.total_cmp(&b.0));
+    best.expect("there is at least one attempt").1
+}
 
 /// Encode an image at a quality tier.
 ///
@@ -35,31 +114,50 @@ pub fn encode(w: u32, h: u32, rgba: &[u8], gamut: Gamut, tier: u8) -> Box<[u8]> 
         "tier must be a valid code 0..={MAX_TIER}"
     );
 
-    let planes = pixels::composite(rgba, gamut);
-    let has_alpha = planes.alpha.is_some();
     let aspect = encode_aspect(w, h);
-    let layout = ac_layout(has_alpha, tier);
+    let (natural_w, natural_h) = decode_output_size(aspect, tier);
     let size = (w as usize, h as usize);
+    let cells = (w.min(natural_w) as usize, h.min(natural_h) as usize);
+    let grid = Grid::new(rgba, size, cells, gamut);
+    let has_alpha = grid.channels.len() == 4;
 
-    let AcLayout { l, c, alpha } = layout;
-    let need = l.count.max(c.count).max(alpha.count);
-    let order = SelectionOrder::new(aspect, tier, need);
-    let (cos_x, cos_y) = CosTable::pair(size.0, size.1, order.take(need));
-    let transform = |plane: &[f64], count: usize| -> Spectrum {
-        forward(plane, size, order.take(count), (&cos_x, &cos_y))
+    let layout = ac_layout(has_alpha, tier);
+    let field = |ac: &AcField, mu, scale_bits, max_scale| Field {
+        count: ac.count,
+        bits: ac.bits,
+        law: MuLaw::new(ac.bits, mu),
+        scale_bits,
+        max_scale,
     };
-    let l_spec = transform(&planes.l, l.count);
-    let a_spec = transform(&planes.a, c.count);
-    let b_spec = transform(&planes.b, c.count);
-    let alpha_spec = planes.alpha.as_ref().map(|p| transform(p, alpha.count));
+    let mut fields = vec![
+        field(&layout.l, MU_L, L_SCALE_BITS, MAX_L_SCALE),
+        field(&layout.c, MU_C, A_SCALE_BITS, MAX_C_SCALE),
+        field(&layout.c, MU_C, B_SCALE_BITS, MAX_C_SCALE),
+    ];
+    if has_alpha {
+        fields.push(field(
+            &layout.alpha,
+            MU_L,
+            ALPHA_SCALE_BITS,
+            MAX_ALPHA_SCALE,
+        ));
+    }
 
-    let dc = dc::choose([l_spec.dc, a_spec.dc, b_spec.dc]);
+    let need = fields.iter().map(|f| f.count).max().unwrap_or(0);
+    let order = SelectionOrder::new(aspect, tier, need);
+    let dct = Transform::new(grid.w, grid.h, order.take(need));
+    let (means, wanted): (Vec<f64>, Vec<Vec<f64>>) = grid
+        .channels
+        .iter()
+        .zip(&fields)
+        .map(|(plane, f)| dct.forward(plane, f.count))
+        .unzip();
 
-    let l_law = MuLaw::new(l.bits, MU_L);
-    let c_law = MuLaw::new(c.bits, MU_C);
-    let (l_scale, l_codes) = quantize::fit_scale(&l_spec, &l_law, L_SCALE_BITS, MAX_L_SCALE);
-    let (a_scale, a_codes) = quantize::fit_scale(&a_spec, &c_law, A_SCALE_BITS, MAX_C_SCALE);
-    let (b_scale, b_codes) = quantize::fit_scale(&b_spec, &c_law, B_SCALE_BITS, MAX_C_SCALE);
+    let dc = dc::choose([means[0], means[1], means[2]]);
+    let mut dc_seen = dc_values(dc).to_vec();
+    let opacity = means.get(3).map(|&v| unit_code(v, ALPHA_DC_BITS));
+    dc_seen.extend(opacity.map(|code| unit_value(code, ALPHA_DC_BITS)));
+    let coded = search(&grid, &dct, &fields, &dc_seen, wanted);
 
     let mut hash = vec![0u8; body_len_bytes(has_alpha, tier)];
     let mut out = Header {
@@ -67,25 +165,16 @@ pub fn encode(w: u32, h: u32, rgba: &[u8], gamut: Gamut, tier: u8) -> Box<[u8]> 
         has_alpha,
         aspect,
         dc,
-        scale: [l_scale, a_scale, b_scale],
+        scale: [coded[0].scale, coded[1].scale, coded[2].scale],
     }
     .write(&mut hash);
-    if let Some(spec) = &alpha_spec {
-        out.put(ALPHA_DC_BITS, unit_code(spec.dc, ALPHA_DC_BITS));
-        out.put(
-            ALPHA_SCALE_BITS,
-            unit_code(spec.scale / MAX_ALPHA_SCALE, ALPHA_SCALE_BITS),
-        );
+    if let Some(code) = opacity {
+        out.put(ALPHA_DC_BITS, code);
+        out.put(ALPHA_SCALE_BITS, coded[3].scale);
     }
-    for (bits, codes) in [(l.bits, l_codes), (c.bits, a_codes), (c.bits, b_codes)] {
-        for code in codes {
-            out.put(bits, code);
-        }
-    }
-    if let Some(spec) = &alpha_spec {
-        let law = MuLaw::new(alpha.bits, MU_L);
-        for code in quantize::by_peak(spec, &law) {
-            out.put(alpha.bits, code);
+    for (channel, field) in coded.iter().zip(&fields) {
+        for &code in &channel.codes {
+            out.put(field.bits, code);
         }
     }
     let written = out.position().div_ceil(8);

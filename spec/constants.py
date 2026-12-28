@@ -72,6 +72,12 @@ MAX_ALPHA_SCALE = 0.5
 MU_L = 5  # luma and alpha
 MU_C = 8  # chroma
 
+# How the encoder keeps false detail out (10.4)
+CORRECTIONS = 8  # attempts after the first
+REACH = 8  # how far "nearby" goes, in cells
+FALSE_DETAIL_WEIGHT = 64  # against an error of the same size
+TAPER = 0.1  # taken from a channel's last coefficient at the start
+
 # --- Selection order (spec 6.2) ---
 
 # Weights in Q12: 1.2 against diagonals, and 0.15 against `cx`, which puts

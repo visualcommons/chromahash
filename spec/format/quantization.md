@@ -28,40 +28,30 @@ A channel's scale is the largest coefficient magnitude its codes can express.
 | b | 5 | `code / 31 * 0.125` |
 | Opacity | 4 | `code / 15 * 0.5` |
 
-For L, a and b, the encoder tries every scale code from 1 to the highest. For
-each, it quantizes all of the channel's coefficients (§7.3) and sums the squared
-errors of what a decoder would reconstruct. It keeps the lowest sum, and the
-lowest code on a tie.
-
-For opacity, the encoder rounds the largest magnitude:
-`round(15 * clamp(peak / 0.5, 0, 1))`.
+The encoder tries every scale code from 1 to the highest. For each, it finds the
+code nearest to each of the channel's coefficients (§7.3) and sums the squared
+errors of what a decoder would read, in selection order. It keeps the lowest
+sum, and the lowest code on a tie.
 
 A channel whose coefficients are all below 1e-10 in magnitude is constant. Its
 scale code is 0 and every coefficient code is the centre code.
 
 ### 7.3 Coefficients
 
-Coefficients are companded with µ-law, which gives small values finer steps.
-µ is 5 for L and opacity and 8 for a and b.
+A code stands for a level between -1 and 1, and the coefficient is the level
+times the channel's scale. The levels follow a µ-law, which puts them closer
+together near zero. µ is 5 for L and opacity and 8 for a and b.
 
 ```
-top           = 2^bits - 2
-compress(v)   = sign(v) * ln(1 + mu * |v|) / ln(1 + mu)
-expand(c)     = sign(c) * ((1 + mu)^|c| - 1) / mu
-
-quantize(v)   = clamp(round((compress(clamp(v, -1, 1)) + 1) / 2 * top), 0, top)
-dequantize(q) = expand(min(q, top) / top * 2 - 1)
+top       = 2^bits - 2
+c         = min(code, top) / top * 2 - 1
+level     = sign(c) * ((1 + mu)^|c| - 1) / mu
 ```
 
 There are `2^bits - 1` levels, an odd number, so the centre code
 `2^(bits-1) - 1` is exactly 0 and a flat area decodes flat. The highest code is
 never written. Decoders MUST read it as the one below.
 
-For L, a and b, `quantize` gives a first guess only. The levels are unevenly
-spaced, so the guess is not always the nearest value. The encoder tries offsets
-0, -1, +1, -2 and +2 from it, in that order and clamped to between 0 and `top`,
-and keeps the first with the smallest `|dequantize(q) * scale - v|`. Here `scale` is
-the decoded scale of §7.2.
-
-For opacity, the code is `quantize(v / peak)`, with no search and with the
-unrounded peak.
+The encoder picks the code from 0 to `top` with the smallest
+`|level * scale - v|`, and the lower code on a tie. `scale` is the decoded scale
+of §7.2.

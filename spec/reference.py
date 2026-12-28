@@ -5,9 +5,10 @@ drift from what the implementations do. It is for reading, not for use: it
 favours short and literal over fast. Section numbers refer to the text.
 """
 
+import bisect
 import math
 import struct
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 
 import constants as c
 from selection import decode_output_size, round_half_away_from_zero, select_coefficients
@@ -136,20 +137,41 @@ def cosines(size: int) -> list[list[float]]:
 
 
 def forward(plane: Vector, w: int, h: int, order: list, cos_x: list, cos_y: list):
-    """The channel's mean and coefficients (6.1), with 6.3 and 7.2's zeroes."""
-    ac = []
-    for cx, cy in order:
-        total = 0.0
+    """The channel's mean and coefficients (6.1, 6.3), summed as 12.6 says."""
+    rows = {}
+    for cx in {0, *(cx for cx, _ in order if cx < w)}:
+        rows[cx] = [
+            sequential_sum(v * c_ for v, c_ in zip(plane[y * w : (y + 1) * w], cos_x[cx]))
+            for y in range(h)
+        ]
+
+    def at(cx: int, cy: int) -> float:
+        if cx >= w or cy >= h:
+            return 0.0
+        return sequential_sum(r * c_ for r, c_ in zip(rows[cx], cos_y[cy])) / (w * h)
+
+    return at(0, 0), [at(cx, cy) for cx, cy in order]
+
+
+def inverse(mean: float, ac: Vector, w: int, h: int, order: list, cos_x: list, cos_y: list):
+    """The raster the encoder checks its work on (12.6)."""
+    parts = [{} for _ in range(h)]
+    for v, (cx, cy) in zip(ac, order):
         if cx < w and cy < h:
-            for i, value in enumerate(plane):
-                total += value * cos_x[cx][i % w] * cos_y[cy][i // w]
-        ac.append(total / (w * h))
-    if max(map(abs, ac)) < 1e-10:
-        ac = [0.0] * len(ac)
-    return sequential_sum(plane) / (w * h), ac
+            v = v * (2.0 if cx else 1.0) * (2.0 if cy else 1.0)
+            for y in range(h):
+                parts[y][cx] = parts[y].get(cx, 0.0) + v * cos_y[cy][y]
+    plane = []
+    for part in parts:
+        for x in range(w):
+            value = mean
+            for cx in sorted(part):
+                value += part[cx] * cos_x[cx][x]
+            plane.append(value)
+    return plane
 
 
-def sequential_sum(values: Vector) -> float:
+def sequential_sum(values: Iterable[float]) -> float:
     """Unlike `sum`, which compensates for rounding in recent Pythons."""
     total = 0.0
     for v in values:
@@ -180,15 +202,8 @@ def mean_values(codes: Sequence[int]) -> tuple[float, float, float]:
     )
 
 
-def quantize(value: float, bits: int, mu: int) -> int:
-    top = (1 << bits) - 2
-    v = clamp(value, -1.0, 1.0)
-    companded = math.copysign(1.0, v) * ln(1.0 + mu * abs(v)) / ln(1.0 + mu)
-    return int(clamp(round_half_away_from_zero((companded + 1.0) / 2.0 * top), 0, top))
-
-
 def levels(bits: int, mu: int) -> list[float]:
-    """`dequantize` for every code."""
+    """The level of every code (7.3)."""
     top = (1 << bits) - 2
     out = []
     for code in range(1 << bits):
@@ -198,26 +213,28 @@ def levels(bits: int, mu: int) -> list[float]:
     return out
 
 
-def nearest(value: float, scale: float, bits: int, mu: int, table: list[float]) -> int:
-    top = (1 << bits) - 2
-    start = quantize(value / scale, bits, mu)
-    tries = [int(clamp(start + d, 0, top)) for d in (0, -1, 1, -2, 2)]
+def nearest(value: float, scale: float, table: list[float]) -> int:
+    """7.3: the lower code on a tie. The highest code is never written."""
+    top = len(table) - 2
+    above = bisect.bisect_left(table, value, 0, top + 1, key=lambda level: level * scale)
+    tries = [code for code in (above - 1, above) if 0 <= code <= top]
     return min(tries, key=lambda code: abs(table[code] * scale - value))
 
 
 def fit(ac: list[float], field: c.AcField, mu: int, scale_bits: int, limit: float):
-    """Scale code and coefficient codes of an L, a or b channel (7.2, 7.3)."""
-    if not any(ac):
-        return 0, [(1 << (field.bits - 1)) - 1] * field.count
+    """Scale code, coefficient codes, and what a decoder reads from them (7.2)."""
     table = levels(field.bits, mu)
+    if max(map(abs, ac)) < 1e-10:
+        return 0, [(1 << (field.bits - 1)) - 1] * field.count, [0.0] * field.count
     best = None
     for code in range(1, 1 << scale_bits):
         scale = unit_value(code, scale_bits) * limit
-        codes = [nearest(v, scale, field.bits, mu, table) for v in ac]
-        error = sequential_sum([(table[q] * scale - v) ** 2 for q, v in zip(codes, ac)])
+        codes = [nearest(v, scale, table) for v in ac]
+        read = [table[q] * scale for q in codes]
+        error = sequential_sum((r - v) * (r - v) for r, v in zip(read, ac))
         if best is None or error < best[0]:
-            best = error, code, codes
-    return best[1], best[2]
+            best = error, code, codes, read
+    return best[1:]
 
 
 # --- 10 Encoding ---
@@ -246,54 +263,173 @@ def choose_mean(mean: Vector) -> tuple[int, int, int]:
     return min(near, key=error)
 
 
-def encode(w: int, h: int, rgba: Sequence[int], gamut: str, tier: int) -> list[int]:
-    to_linear, m1 = SOURCES[gamut]
-    linear = [to_linear(i / 255.0) for i in range(256)]
-    labs, alphas = [], []
-    for i in range(0, len(rgba), 4):
-        lms = transform(m1, [linear[v] for v in rgba[i : i + 3]])
-        labs.append(transform(c.M2, [cbrt(v) for v in lms]))
-        alphas.append(rgba[i + 3] / 255.0)
-    has_alpha = any(alpha < 1.0 for alpha in alphas)
+def shares(n: int, cells: int) -> list[list[tuple[int, int]]]:
+    """10.2: for every pixel, the cells it belongs to and its share of each."""
+    out = []
+    for at in range(n):
+        start, end = at * cells, (at + 1) * cells
+        out.append([
+            (cell, min(end, (cell + 1) * n) - max(start, cell * n))
+            for cell in range(start // n, (end + n - 1) // n)
+        ])
+    return out
 
+
+def average(w: int, h: int, rgba: Sequence[int], grid: tuple[int, int], linear: list[float]):
+    """10.2: light times opacity, and opacity, over each cell."""
+    gw, gh = grid
+    across, down = shares(w, gw), shares(h, gh)
+    cells = [[0.0] * 4 for _ in range(gw * gh)]
+    for y in range(h):
+        line = [[0.0] * 4 for _ in range(gw)]
+        for x in range(w):
+            pixel = rgba[(y * w + x) * 4 :][:4]
+            alpha = pixel[3] / 255.0
+            value = [linear[v] * alpha for v in pixel[:3]] + [alpha]
+            for cell, share in across[x]:
+                for i in range(4):
+                    line[cell][i] += share * value[i]
+        for row, share in down[y]:
+            for cx in range(gw):
+                for i in range(4):
+                    cells[row * gw + cx][i] += share * line[cx][i]
+    return [[v / (w * h) for v in cell] for cell in cells]
+
+
+def blend(cells: list, m1: list) -> list[list[float]]:
+    """9: OKLAB planes, with transparent areas in the mean colour."""
+    labs = []
+    for *light, alpha in cells:
+        lms = transform(m1, [v / alpha if alpha else 0.0 for v in light])
+        labs.append(transform(c.M2, [cbrt(v) for v in lms]))
+    alphas = [cell[3] for cell in cells]
     covered = sequential_sum(alphas)
     planes = []
     for channel in range(3):
-        weighted = sequential_sum([al * lab[channel] for al, lab in zip(alphas, labs)])
+        weighted = sequential_sum(al * lab[channel] for al, lab in zip(alphas, labs))
         mean = weighted / covered if covered > 0.0 else 0.0
         planes.append([mean * (1.0 - al) + al * lab[channel] for al, lab in zip(alphas, labs)])
+    return planes
 
+
+def seen(planes: list) -> list[list[float]]:
+    """10.4: what a viewer sees."""
+    labs = []
+    for lab in zip(*planes[:3]):
+        lms = transform(c.M1_SRGB, shown_linear(lab))
+        labs.append(transform(c.M2, [cbrt(v) for v in lms]))
+    opacity = [[clamp(v, 0.0, 1.0) for v in plane] for plane in planes[3:]]
+    return [list(plane) for plane in zip(*labs)] + opacity
+
+
+def limits(plane: list[float], w: int, h: int) -> list[tuple[float, float]]:
+    """10.4: the lowest and highest value near each cell."""
+    def window(at: int, size: int) -> slice:
+        return slice(max(at - c.REACH, 0), min(at + c.REACH + 1, size))
+
+    rows = [plane[y * w : (y + 1) * w] for y in range(h)]
+    low = [[min(row[window(x, w)]) for x in range(w)] for row in rows]
+    high = [[max(row[window(x, w)]) for x in range(w)] for row in rows]
+    return [
+        (min(r[x] for r in low[window(y, h)]), max(r[x] for r in high[window(y, h)]))
+        for y in range(h)
+        for x in range(w)
+    ]
+
+
+D = math.sqrt(0.5)
+CHROMA = ((1.0, 0.0), (0.0, 1.0), (D, D), (D, -D))
+
+
+def choose_detail(planes: list, w: int, h: int, order: list, fields: list, means: list, wanted: list):
+    """10.4: the best attempt's scale code and coefficient codes per channel."""
+    cos_x, cos_y = cosines(w), cosines(h)
+    target = seen(planes)
+    flat = [limits(plane, w, h) for plane in (target[0], *target[3:])]
+    chroma = [
+        limits([a * da + b * db for a, b in zip(target[1], target[2])], w, h)
+        for da, db in CHROMA
+    ]
+
+    def correction(value: float, near: tuple[float, float]) -> float:
+        return clamp(value, *near) - value
+
+    wanted = [
+        [v * (1.0 - c.TAPER * (j + 1) / len(ac)) for j, v in enumerate(ac)] for ac in wanted[:3]
+    ] + [list(ac) for ac in wanted[3:]]
+    best = None
+    for _ in range(c.CORRECTIONS + 1):
+        coded = [fit(ac, *field) for ac, field in zip(wanted, fields)]
+        shown = seen([
+            inverse(mean, read, w, h, order, cos_x, cos_y)
+            for mean, (_, _, read) in zip(means, coded)
+        ])
+        fixes = []
+        error = false_detail = 0.0
+        for i, values in enumerate(zip(*shown)):
+            a, b = values[1:3]
+            tries = [
+                (correction(a * da + b * db, near[i]), da, db)
+                for near, (da, db) in zip(chroma, CHROMA)
+            ]
+            by, da, db = max(tries, key=lambda t: abs(t[0]))
+            fix = [correction(values[0], flat[0][i]), by * da, by * db]
+            fix += [correction(v, flat[1][i]) for v in values[3:]]
+            off = [plane[i] - v for v, plane in zip(values, target)]
+            for d, by in zip(off, fix):
+                error += d * d
+                false_detail += by * by
+            fixes.append(fix[:3] + [by + d for by, d in zip(fix[3:], off[3:])])
+        error += c.FALSE_DETAIL_WEIGHT * false_detail
+        if best is None or error < best[0]:
+            best = error, [(scale, codes) for scale, codes, _ in coded]
+        for ac, plane in zip(wanted, zip(*fixes)):
+            _, add = forward(plane, w, h, order[: len(ac)], cos_x, cos_y)
+            ac[:] = [v + by for v, by in zip(ac, add)]
+    return best[1]
+
+
+def encode(w: int, h: int, rgba: Sequence[int], gamut: str, tier: int) -> list[int]:
     aspect = round_half_away_from_zero((ln(w / h) / ln(2.0) + 4.0) / 8.0 * 255.0)
     aspect = int(clamp(aspect, 0, 255))
-    layout = c.ac_layout(has_alpha, tier)
-    order = select_coefficients(aspect, tier, max(field.count for field in layout))
-    cos_x, cos_y = cosines(w), cosines(h)
+    natural = decode_output_size(aspect, tier)
+    gw, gh = min(w, natural[0]), min(h, natural[1])
 
-    def spectrum(plane: Vector, count: int):
-        return forward(plane, w, h, order[:count], cos_x, cos_y)
-
-    l, a, b = (
-        spectrum(plane, field.count)
-        for plane, field in zip(planes, (layout.l, layout.c, layout.c))
-    )
-    l_scale, l_codes = fit(l[1], layout.l, c.MU_L, c.L_SCALE_BITS, c.MAX_L_SCALE)
-    a_scale, a_codes = fit(a[1], layout.c, c.MU_C, c.A_SCALE_BITS, c.MAX_C_SCALE)
-    b_scale, b_codes = fit(b[1], layout.c, c.MU_C, c.B_SCALE_BITS, c.MAX_C_SCALE)
-
-    fields = [(3, c.FORMAT_VERSION), (3, tier), (1, int(has_alpha)), (1, 0), (8, aspect)]
-    fields += [(7, code) for code in choose_mean((l[0], a[0], b[0]))]
-    fields += [(6, l_scale), (6, a_scale), (5, b_scale)]
-    ac = [(layout.l.bits, q) for q in l_codes]
-    ac += [(layout.c.bits, q) for q in a_codes + b_codes]
+    to_linear, m1 = SOURCES[gamut]
+    cells = average(w, h, rgba, (gw, gh), [to_linear(i / 255.0) for i in range(256)])
+    planes = blend(cells, m1)
+    has_alpha = any(alpha < 255 for alpha in rgba[3::4])
     if has_alpha:
-        mean, coefficients = spectrum(alphas, layout.alpha.count)
-        peak = max(map(abs, coefficients))
-        fields += [(5, unit_code(mean, 5)), (4, unit_code(peak / c.MAX_ALPHA_SCALE, 4))]
-        bits = layout.alpha.bits
-        ac += [(bits, quantize(v / peak if peak else 0.0, bits, c.MU_L)) for v in coefficients]
+        planes.append([cell[3] for cell in cells])
+
+    layout = c.ac_layout(has_alpha, tier)
+    fields = [
+        (layout.l, c.MU_L, c.L_SCALE_BITS, c.MAX_L_SCALE),
+        (layout.c, c.MU_C, c.A_SCALE_BITS, c.MAX_C_SCALE),
+        (layout.c, c.MU_C, c.B_SCALE_BITS, c.MAX_C_SCALE),
+        (layout.alpha, c.MU_L, c.ALPHA_SCALE_BITS, c.MAX_ALPHA_SCALE),
+    ][: len(planes)]
+    order = select_coefficients(aspect, tier, max(field.count for field in layout))
+    cos_x, cos_y = cosines(gw), cosines(gh)
+    means, wanted = zip(*(
+        forward(plane, gw, gh, order[: field.count], cos_x, cos_y)
+        for plane, (field, *_) in zip(planes, fields)
+    ))
+
+    mean_codes = choose_mean(means[:3])
+    opacity = [unit_code(v, 5) for v in means[3:]]
+    read = [*mean_values(mean_codes), *(unit_value(v, 5) for v in opacity)]
+    coded = choose_detail(planes, gw, gh, order, fields, read, wanted)
+
+    out = [(3, c.FORMAT_VERSION), (3, tier), (1, int(has_alpha)), (1, 0), (8, aspect)]
+    out += [(7, code) for code in mean_codes]
+    scales = [(bits, scale) for (_, _, bits, _), (scale, _) in zip(fields, coded)]
+    out += scales[:3] + [(5, code) for code in opacity] + scales[3:]
+    for (field, *_), (_, codes) in zip(fields, coded):
+        out += [(field.bits, code) for code in codes]
 
     packed = at = 0
-    for width, code in fields + ac:
+    for width, code in out:
         packed |= code << at
         at += width
     return list(packed.to_bytes((at + 7) // 8, "little"))

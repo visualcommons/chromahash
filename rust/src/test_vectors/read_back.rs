@@ -12,7 +12,7 @@ use crate::bits::{read_bits, write_bits};
 use crate::color::{gamma_rgb_to_oklab, linear_rgb_to_oklab, oklab_to_linear_srgb};
 use crate::constants::Gamut;
 use crate::math_utils::{cbrt_halley, cbrt_signed};
-use crate::mulaw::{MuLaw, mu_compress, mu_expand};
+use crate::mulaw::MuLaw;
 use crate::select::SelectionOrder;
 
 macro_rules! vectors {
@@ -153,52 +153,30 @@ fn unit_color_vectors() {
     }
 }
 
-/// The µ-law companding quantizer, at both µ values the format uses and
-/// every bit width — including the never-written top code, which must
-/// clamp rather than run off the end of the level table.
+/// The µ-law levels, including the never-written top code, and the choice of
+/// the nearest.
 #[test]
 fn unit_mulaw_vectors() {
-    let cases = vectors!("unit-mulaw.json");
-    for case in &cases {
+    for case in &vectors!("unit-mulaw.json") {
         let name = case["name"].as_str().unwrap_or("<unnamed>");
-        let input = &case["input"];
-        let expected = &case["expected"];
-        let bits = input["bits"].as_u64().expect("bits") as u32;
-        let mu = f64_at(&input["mu"]);
-        let law = MuLaw::new(bits, mu);
-
-        // Top-code cases carry only an index; value cases carry the rest.
-        if let Some(index) = input.get("index") {
-            let i = index.as_u64().expect("index") as u32;
+        let (input, expected) = (&case["input"], &case["expected"]);
+        let law = MuLaw::new(
+            input["bits"].as_u64().expect("bits") as u32,
+            f64_at(&input["mu"]),
+        );
+        if let Some(levels) = expected.get("levels") {
+            for (code, want) in levels.as_array().expect("levels").iter().enumerate() {
+                let got = law.dequantize(code as u32);
+                assert_eq!(got.to_bits(), f64_at(want).to_bits(), "{name}: {code}");
+            }
+        } else {
+            let got = law.nearest(f64_at(&input["value"]), f64_at(&input["scale"]));
             assert_eq!(
-                law.dequantize(i).to_bits(),
-                f64_at(&expected["dequantized"]).to_bits(),
-                "{name}: dequantize"
+                got as u64,
+                expected["nearest"].as_u64().expect("nearest"),
+                "{name}"
             );
-            continue;
         }
-
-        let v = f64_at(&input["value"]);
-        assert_eq!(
-            mu_compress(v, mu).to_bits(),
-            f64_at(&expected["compressed"]).to_bits(),
-            "{name}: compress"
-        );
-        assert_eq!(
-            mu_expand(mu_compress(v, mu), mu).to_bits(),
-            f64_at(&expected["expanded"]).to_bits(),
-            "{name}: expand"
-        );
-        assert_eq!(
-            law.quantize(v) as u64,
-            expected["quantized"].as_u64().expect("quantized"),
-            "{name}: quantize"
-        );
-        assert_eq!(
-            law.dequantize(law.quantize(v)).to_bits(),
-            f64_at(&expected["dequantized"]).to_bits(),
-            "{name}: dequantize"
-        );
     }
 }
 

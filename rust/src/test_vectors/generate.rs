@@ -13,7 +13,7 @@ use crate::constants::{
     COMPACT_TIER, DEFAULT_TIER, Gamut, MU_C, MU_L, TIER_BITS, VERSION_BITS, ac_layout,
 };
 use crate::math_utils::{cbrt_halley, cbrt_signed};
-use crate::mulaw::{MuLaw, mu_compress, mu_expand};
+use crate::mulaw::MuLaw;
 use crate::select::SelectionOrder;
 use crate::{ChromaHash, MAX_TIER};
 
@@ -101,39 +101,34 @@ fn color() -> Vec<String> {
     linear.into_iter().chain(gamma).collect()
 }
 
-/// Both µ values at every code width the format uses, with values near zero to
-/// reach the centre code and its neighbours.
+/// Every level, for both µ values at every code width the format uses, and the
+/// code nearest to values on both sides of zero and past the ends.
 fn mulaw() -> Vec<String> {
     let values = [
-        -1.0, -0.75, -0.5, -0.25, -0.05, -0.01, 0.0, 0.01, 0.05, 0.25, 0.5, 0.75, 1.0,
+        -1.2, -0.75, -0.5, -0.25, -0.05, -0.01, 0.0, 0.01, 0.05, 0.25, 0.5, 0.75, 1.2,
     ];
     let mut cases = Vec::new();
     for mu in [MU_L, MU_C] {
-        for v in values {
-            let c = mu_compress(v, mu);
-            let e = mu_expand(c, mu);
-            for bits in [3u32, 4, 5] {
-                let law = MuLaw::new(bits, mu);
-                let q = law.quantize(v);
-                let dq = law.dequantize(q);
-                cases.push(case(
-                    format!("mu={mu}_v={v}_bits={bits}"),
-                    format!(r#"{{ "value": {v}, "bits": {bits}, "mu": {mu} }}"#),
-                    format!(r#"{{ "compressed": {c}, "expanded": {e}, "quantized": {q}, "dequantized": {dq} }}"#),
-                ));
-            }
-        }
-        // The top code is never written, and reads as the code below it.
         for bits in [3u32, 4, 5] {
-            let top = (1u32 << bits) - 1;
+            let law = MuLaw::new(bits, mu);
+            let levels: Vec<f64> = (0..1u32 << bits).map(|q| law.dequantize(q)).collect();
             cases.push(case(
-                format!("mu={mu}_topcode_bits={bits}"),
-                format!(r#"{{ "index": {top}, "bits": {bits}, "mu": {mu} }}"#),
-                format!(
-                    r#"{{ "dequantized": {} }}"#,
-                    MuLaw::new(bits, mu).dequantize(top)
-                ),
+                format!("mu={mu}_bits={bits}"),
+                format!(r#"{{ "bits": {bits}, "mu": {mu} }}"#),
+                format!(r#"{{ "levels": {} }}"#, list(&levels)),
             ));
+            for scale in [1.0, 0.5] {
+                for v in values {
+                    let q = law.nearest(v, scale);
+                    cases.push(case(
+                        format!("mu={mu}_bits={bits}_scale={scale}_v={v}"),
+                        format!(
+                            r#"{{ "value": {v}, "scale": {scale}, "bits": {bits}, "mu": {mu} }}"#
+                        ),
+                        format!(r#"{{ "nearest": {q} }}"#),
+                    ));
+                }
+            }
         }
     }
     cases

@@ -226,6 +226,22 @@ mod tests {
         Arc::from(rgba)
     }
 
+    /// Dropping the encoder waits for its workers. The slow worker added here
+    /// has always finished by the time `drop` returns only if it was joined.
+    #[test]
+    fn drop_joins_the_workers() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let finished = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&finished);
+        let mut encoder = BatchEncoder::with_threads(1);
+        encoder.workers.push(thread::spawn(move || {
+            thread::sleep(std::time::Duration::from_millis(200));
+            flag.store(true, Ordering::SeqCst);
+        }));
+        drop(encoder);
+        assert!(finished.load(Ordering::SeqCst));
+    }
+
     /// A spread of dimensions, gamuts, and alpha, mirroring the bulk-migration use case.
     fn mixed_items() -> Vec<ImageInput> {
         vec![

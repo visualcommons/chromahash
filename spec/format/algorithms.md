@@ -5,11 +5,11 @@
 An image has alpha if any pixel's alpha is below 255. Then `hasAlpha` is 1 and
 opacity is a fourth channel, transformed like the others.
 
-Before the transform, every pixel's colour is blended toward the image's mean
-colour by its transparency:
+Before the transform, the colour of each cell (§10.2) is blended toward the
+mean colour by its transparency:
 
 ```
-mean  = sum(alpha * lab) / sum(alpha)         0 if nothing is visible
+mean   = sum(alpha * lab) / sum(alpha)        0 if nothing is visible
 colour = mean * (1 - alpha) + alpha * lab
 ```
 
@@ -17,22 +17,46 @@ Transparent areas then add no detail of their own.
 
 ## 10. Encoding
 
-### 10.1 Input
+### 10.1 Steps
 
-Width and height of at least 1, 8-bit RGBA pixels with straight alpha, a source
-gamut, and a tier. The encoder reads the full-size image. Shrinking it first is
-allowed, but gives a different hash.
+The input is a width and height of at least 1, 8-bit RGBA pixels with straight
+alpha, a source gamut, and a tier.
 
-### 10.2 Steps
-
-1. Convert every pixel to OKLAB (§4.2) and blend for transparency (§9). Sums run
-   in pixel order: rows from the top, and each row from the left.
-2. Compute the aspect byte (§8.1) and the selection order (§6.2).
-3. Transform L, a and b, and opacity if present (§6.1), over the selected
-   frequencies. Frequencies the source cannot hold are 0 (§6.3).
-4. Choose the three mean codes together (§10.3).
-5. Choose each channel's scale code and coefficient codes (§7.2, §7.3).
+1. Compute the aspect byte (§8.1), the natural size (§8.2) and the selection
+   order (§6.2).
+2. Average the picture onto a small grid (§10.2) and blend it for transparency
+   (§9).
+3. Transform L, a and b, and opacity if present, over the selected frequencies
+   (§6.1). The grid is the raster. Frequencies it cannot hold are 0 (§6.3).
+4. Choose the three mean codes together (§10.3). Opacity's is rounded (§7.1).
+5. Choose each channel's scale code and coefficient codes (§10.4).
 6. Write byte 0, the aspect byte and the other fields in the order of §3.
+
+All sums start at 0 and run in the order given, or else in raster order: rows
+from the top, and each row from the left. Rounding depends on it.
+
+### 10.2 Averaging
+
+The grid is `gw = min(w, W)` cells wide and `gh = min(h, H)` high, where
+`W` × `H` is the natural size. Cells divide the picture evenly, so a pixel can
+belong to several. Its share of a cell, along one side of `n` pixels and `cells`
+cells, is an integer:
+
+```
+share(pixel, cell) = min((pixel + 1) * cells, (cell + 1) * n) - max(pixel * cells, cell * n)
+```
+
+Light is averaged, not colour codes or OKLAB, because that is what the eye does
+with detail too small to see:
+
+```
+value(pixel) = (red * alpha, green * alpha, blue * alpha, alpha)       red, green, blue in linear light
+line(y, cx)  = sum over x of share(x, cx) * value(x, y)
+cell(cx, cy) = sum over y of share(y, cy) * line(y, cx) / (w * h)
+```
+
+A cell's opacity is its fourth value. Its colour is the other three divided by
+the opacity, or 0 if the opacity is 0, converted to OKLAB (§4.2).
 
 ### 10.3 Choosing the mean
 
@@ -52,6 +76,51 @@ for dL in [0, -1, +1]:
 ```
 
 `L0`, `a0` and `b0` are the codes of §7.1.
+
+### 10.4 Choosing the detail
+
+Quantizing each channel directly (§7.2) gives halos, ripples and tints that are
+not in the picture. The encoder decodes its own work, corrects what is wrong,
+and repeats, 8 times. All of this happens on the grid.
+
+**What a viewer sees.** `seen(L, a, b)` clamps L to 0–1, converts to linear sRGB,
+clamps each channel to 0–1, and converts back to OKLAB. `seen(opacity)` clamps to
+0–1. The target is `seen` of every cell of the grid.
+
+**What is allowed.** A blur only mixes nearby colours. So for each cell and each
+of these six values, the target's lowest and highest value within 8 cells in
+both directions, corners included, are the limits:
+
+```
+L,  a,  b,  a * d + b * d,  a * d - b * d,  opacity          d = sqrt(1/2)
+```
+
+**The correction** of a value `v` with limits `low` and `high` is
+`clamp(v, low, high) - v`. For L and opacity it applies directly. Of the four
+chroma values only the one with the largest correction counts, the first on a
+tie. Its correction, times its two factors, applies to a and b.
+
+**Opacity** is not tapered, and all of its remaining error is corrected, not just
+what is outside the limits. It is clamped at 0 and 1, so amplitudes larger than
+the picture's own show a sharper outline.
+
+```
+wanted = the coefficients of step 3
+wanted[j] *= 1 - 0.1 * (j + 1) / count               for L, a and b, j from 0
+
+repeat 9 times:
+    codes = scale and coefficient codes for wanted   (§7.2, §7.3)
+    shown = seen(decode(codes))
+    error = sum over cells and channels of (shown - target)^2
+          + 64 * sum over cells and channels of correction^2
+    keep codes if error is strictly smaller than the best so far
+    if opaque: added = corrections
+    otherwise: added = corrections, plus target - shown for opacity
+    wanted += transform(added)                       without the mean
+```
+
+`decode` uses the mean codes already chosen. The error sums take the cells in
+raster order and each cell's channels in the order L, a, b, opacity.
 
 ## 11. Decoding
 

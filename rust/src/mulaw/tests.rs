@@ -3,92 +3,62 @@ use super::*;
 const MU: f64 = 5.0;
 
 #[test]
-fn roundtrip_extremes() {
-    for &v in &[-1.0, -0.5, 0.0, 0.5, 1.0] {
-        let c = mu_compress(v, MU);
-        let rt = mu_expand(c, MU);
-        assert!(
-            (rt - v).abs() < 1e-12,
-            "µ-law roundtrip failed at v={v}: got {rt}"
-        );
+fn levels_are_symmetric_and_rise_from_minus_one_to_one() {
+    for bits in [3u32, 4, 5] {
+        let law = MuLaw::new(bits, MU);
+        let top = law.max_code();
+        assert_eq!(top, (1 << bits) - 2);
+        assert!((law.dequantize(top) - 1.0).abs() < 1e-15);
+        assert_eq!(law.dequantize(law.zero()), 0.0);
+        assert_eq!(law.zero(), top / 2);
+        for code in 0..top {
+            assert!(law.dequantize(code) < law.dequantize(code + 1));
+            let mirrored = -law.dequantize(top - code);
+            assert!((law.dequantize(code) - mirrored).abs() < 1e-15);
+        }
+        // The top code is never written, and reads as the one below it.
+        assert_eq!(law.dequantize(top + 1), law.dequantize(top));
     }
 }
 
+/// Against every code tried directly, at and between the levels.
 #[test]
-fn compressed_range() {
-    assert!((mu_compress(1.0, MU) - 1.0).abs() < 1e-12);
-    assert!((mu_compress(-1.0, MU) + 1.0).abs() < 1e-12);
-    assert!((mu_compress(0.0, MU)).abs() < 1e-12);
-}
-
-#[test]
-fn zero_is_exact() {
-    // The defining property: 0.0 quantizes to the center index and
-    // dequantizes back to exactly 0.0 at every bit width.
+fn nearest_is_the_closest_level() {
     for bits in [3u32, 4, 5] {
-        let center = (1u32 << (bits - 1)) - 1;
-        assert_eq!(MuLaw::new(bits, MU).quantize(0.0), center, "bits={bits}");
-        assert_eq!(MuLaw::new(bits, MU).dequantize(center), 0.0, "bits={bits}");
-    }
-}
-
-#[test]
-fn extremes_quantize_to_bounds() {
-    for bits in [3u32, 4, 5] {
-        let max_idx = (1u32 << bits) - 2;
-        assert_eq!(MuLaw::new(bits, MU).quantize(-1.0), 0);
-        assert_eq!(MuLaw::new(bits, MU).quantize(1.0), max_idx);
-    }
-}
-
-#[test]
-fn top_code_clamps_on_dequantize() {
-    // The never-written top code (2^bits − 1) must decode like 2^bits − 2.
-    for bits in [3u32, 4, 5] {
-        let top = (1u32 << bits) - 1;
-        assert_eq!(
-            MuLaw::new(bits, MU).dequantize(top),
-            MuLaw::new(bits, MU).dequantize(top - 1)
-        );
-    }
-}
-
-#[test]
-fn quantize_roundtrip_preserves_sign() {
-    for bits in [3u32, 4, 5] {
-        for &v in &[-0.9, -0.5, -0.1, 0.1, 0.5, 0.9] {
-            let q = MuLaw::new(bits, MU).quantize(v);
-            let dq = MuLaw::new(bits, MU).dequantize(q);
-            if v > 0.0 {
-                assert!(dq >= 0.0, "sign should be preserved for v={v}");
-            } else {
-                assert!(dq <= 0.0, "sign should be preserved for v={v}");
+        let law = MuLaw::new(bits, MU);
+        for i in -300..=300 {
+            let v = i as f64 / 250.0;
+            for scale in [1.0, 0.4] {
+                let off = |code: u32| (law.dequantize(code) * scale - v).abs();
+                let best = (0..=law.max_code()).fold(0, |b, c| if off(c) < off(b) { c } else { b });
+                assert_eq!(
+                    law.nearest(v, scale),
+                    best,
+                    "bits={bits} v={v} scale={scale}"
+                );
             }
         }
-    }
-}
-
-#[test]
-fn symmetric_codes() {
-    // With an odd level count, +v and −v should land symmetrically
-    // around the center code.
-    for bits in [3u32, 4, 5] {
-        let center = (1u32 << (bits - 1)) - 1;
-        for &v in &[0.1, 0.3, 0.7] {
-            let qp = MuLaw::new(bits, MU).quantize(v);
-            let qn = MuLaw::new(bits, MU).quantize(-v);
-            assert_eq!(
-                qp - center,
-                center - qn,
-                "codes for ±{v} not symmetric at bits={bits}"
-            );
+        for code in 0..=law.max_code() {
+            assert_eq!(law.nearest(law.dequantize(code) * 0.4, 0.4), code);
         }
     }
 }
 
+/// With 2 bits the middle one of three levels is 0, so half of either other is
+/// exactly between two.
 #[test]
-fn values_outside_the_range_clamp() {
-    let law = MuLaw::new(4, MU);
-    assert_eq!((law.quantize(-9.0), law.quantize(9.0)), (0, law.max_code()));
-    assert_eq!(law.max_code(), 14);
+fn a_tie_keeps_the_lower_code() {
+    let law = MuLaw::new(2, MU);
+    let halves = [0, 2].map(|code| law.dequantize(code) / 2.0);
+    assert_eq!(halves.map(|v| law.nearest(v, 1.0)), [0, 1]);
+}
+
+/// Halfway between two levels, the lower code is written. Real levels never
+/// give an exact tie, so these are round numbers.
+#[test]
+fn a_tie_between_levels_keeps_the_lower_code() {
+    let law = MuLaw::from_values(vec![-1.0, 0.0, 1.0, 1.0]);
+    assert_eq!(law.nearest(1.0, 2.0), 1);
+    assert_eq!(law.nearest(-1.0, 2.0), 0);
+    assert_eq!(law.nearest(1.25, 2.0), 2);
 }

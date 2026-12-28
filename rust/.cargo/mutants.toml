@@ -5,7 +5,6 @@
 # `spec-vectors` tests cannot compile. The golden tests inside src/ cover the
 # same paths.
 no_default_features = true
-features = ["simd", "simd-diff-tests"]
 
 # See [profile.mutants] in Cargo.toml.
 profile = "mutants"
@@ -13,7 +12,3 @@ profile = "mutants"
 # A floor under the timeout for one mutant. Some that are caught slow the suite
 # a lot first, and a busy host slows them further.
 minimum_test_timeout = 120
-
-# Code this build does not compile, so no test here can catch a change to it:
-# the NEON and wasm backends. CI runs their tests on those targets.
-exclude_globs = ["src/simd/neon.rs", "src/simd/wasm.rs"]

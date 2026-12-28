@@ -115,13 +115,13 @@ run = "cargo fmt --manifest-path rust/Cargo.toml --check"
 # a lint error in a #[cfg(test)] block both survived in-tree.
 [tasks."lint:rust"]
 description = "Clippy the core Rust crate"
-run = "cargo clippy --manifest-path rust/Cargo.toml --all-targets --features full -- -D warnings"
+run = "cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings"
 
 [tasks."lint:fix:rust"]
 description = "Auto-fix clippy findings in the core Rust crate"
 run = [
-  "cargo clippy --manifest-path rust/Cargo.toml --all-targets --features full --fix --allow-staged --allow-dirty",
-  "cargo clippy --manifest-path rust/Cargo.toml --all-targets --features full -- -D warnings",
+  "cargo clippy --manifest-path rust/Cargo.toml --all-targets --fix --allow-staged --allow-dirty",
+  "cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings",
 ]
 
 [tasks."test:rust"]
@@ -131,18 +131,6 @@ run = "cargo test --manifest-path rust/Cargo.toml"
 [tasks."build:rust"]
 description = "Build the core Rust crate"
 run = "cargo build --manifest-path rust/Cargo.toml"
-
-# Pin every vector backend this CPU/arch actually provides (AVX2/SSE2, NEON, …)
-# against the scalar reference. The `full` feature turns on `simd-diff-tests`,
-# which *fails* rather than silently skipping if the host can't run a backend it
-# was asked to validate. Other targets: `mise run test:simd:emulated`.
-[tasks."test:simd:diff"]
-description = "Run the native-host SIMD differential tests"
-run = "cargo test --manifest-path rust/Cargo.toml --features full simd::"
-
-[tasks."setup:simd-targets"]
-description = "Install the rustup targets the emulated SIMD sweep cross-compiles to"
-run = "rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu wasm32-wasip1"
 
 # cargo-mutants applies small code mutations and checks the tests catch each one;
 # a surviving (MISSED) mutant is a test gap. Arguments pass through to
@@ -432,7 +420,7 @@ run = "( cd go && CGO_ENABLED=1 go vet ./... )"
 [tasks."test:go"]
 description = "Test the Go binding"
 depends = ["cbuild:go"]
-run = "( cd go && CGO_ENABLED=1 go test ./... -v )"
+run = "( cd go && CGO_ENABLED=1 go test -count=1 ./... -v )"
 
 [tasks."build:go"]
 description = "Build the Go binding"
@@ -645,7 +633,7 @@ run = "experiments/${usage_name?}/run.sh"
 # experiments/speed. Needs a quiet machine: it refuses to start on a busy one.
 [tasks."benchmark:session"]
 description = "Time every language, on a quiet machine (about an hour)"
-depends = ["build:benchmark", "build:benchmark:scalar"]
+depends = ["build:benchmark"]
 run = "node tools/comparison/dist/bench.js --out experiments/speed/result.json"
 
 [tasks."benchmark:smoke"]
@@ -673,16 +661,6 @@ run = [
   "dotnet build csharp/src/Chromahash.Cli -c Release --verbosity quiet",
   "pnpm --prefix tools/comparison run build",
 ]
-
-# Build the scalar Rust harness alongside the default one, so the shipped `simd`
-# feature can be priced. Nested under rust/target/ so the existing gitignore
-# covers it and the default artifact every other task depends on is untouched.
-[tasks."build:benchmark:scalar"]
-description = "Build the scalar (no-SIMD) Rust bench harness"
-run = """
-CARGO_TARGET_DIR=rust/target/scalar cargo build --manifest-path rust/Cargo.toml \
-    --release --no-default-features --example encode_stdin
-"""
 
 # ─── Repo ────────────────────────────────────────────────────────────────────
 

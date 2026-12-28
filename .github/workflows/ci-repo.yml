@@ -75,4 +75,4 @@ jobs:
       # The reference implementation against the vectors it publishes: this is
       # what a spec/test-vectors/** change must not break.
       - name: Rust conformance suite
-        run: cargo test --manifest-path rust/Cargo.toml --features full
+        run: cargo test --manifest-path rust/Cargo.toml

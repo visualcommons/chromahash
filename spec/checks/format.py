@@ -42,15 +42,9 @@ def lengths() -> None:
 def mu_law() -> None:
     print("\nMu-law")
     for mu in (MU_L, MU_C):
-        def compress(v: float, mu: int = mu) -> float:
-            return math.copysign(math.log1p(mu * abs(v)) / math.log1p(mu), v)
-
         def expand(c: float, mu: int = mu) -> float:
             return math.copysign(((1 + mu) ** abs(c) - 1) / mu, c)
 
-        points = [i / 8 for i in range(-8, 9)]
-        check(all(abs(expand(compress(v)) - v) < 1e-12 for v in points),
-              f"mu = {mu} round-trips")
         for bits in sorted({f.bits for row in LAYOUTS for m in row for f in m}):
             top = (1 << bits) - 2
             check(expand((top // 2) / top * 2 - 1) == 0.0,

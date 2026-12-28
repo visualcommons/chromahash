@@ -85,7 +85,13 @@ def run() -> None:
         e = case["expected"]
         return e["width"], e["height"], e["rgba"]
 
+    def companded(case: dict) -> list[float] | int:
+        i = case["input"]
+        table = reference.levels(i["bits"], i["mu"])
+        return reference.nearest(i["value"], i["scale"], table) if "value" in i else table
+
     print("\nThe format as the text describes it (reference.py)")
+    _compare("unit-mulaw.json", companded, lambda c: next(iter(c["expected"].values())))
     _compare(
         "integration-encode.json",
         encoded,

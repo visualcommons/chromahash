@@ -63,15 +63,10 @@
 //! hash it accepts always decodes. The format is not yet guaranteed stable
 //! across releases before 1.0.
 //!
-//! # Feature flags
+//! # Feature flag
 //!
-//! - **`simd`** *(default)* — enable the SIMD backends (AVX2/SSE2, NEON,
-//!   wasm simd128). Each replays the scalar path op-for-op, so output is
-//!   byte-identical; disabling it only changes speed.
 //! - **`spec-vectors`** *(default)* — compile the shared `spec/test-vectors`
 //!   integration test. Test-only; no effect on the library.
-//! - **`simd-diff-tests`** / **`full`** — opt-in scalar-vs-SIMD differential
-//!   tests (dev-only). See `TESTING.md`.
 
 mod aspect;
 mod batch;
@@ -85,7 +80,6 @@ mod header;
 mod math_utils;
 mod mulaw;
 mod select;
-mod simd;
 #[cfg(test)]
 mod test_vectors;
 #[cfg(test)]

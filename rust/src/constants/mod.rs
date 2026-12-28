@@ -80,6 +80,18 @@ pub const MAX_ALPHA_SCALE: f64 = 0.5;
 pub const MU_L: f64 = 5.0;
 pub const MU_C: f64 = 8.0;
 
+/// How the encoder keeps false detail out (spec §10.4). A decoder uses none of
+/// these.
+///
+/// The number of times it corrects its first attempt.
+pub const CORRECTIONS: usize = 8;
+/// How far "nearby" reaches, in cells.
+pub const REACH: usize = 8;
+/// How much worse false detail is than an error of the same size.
+pub const FALSE_DETAIL_WEIGHT: f64 = 64.0;
+/// How much of a channel's last coefficient is taken away at the start.
+pub const TAPER: f64 = 0.1;
+
 /// Selection-order weights in Q12 (spec §6.2): 1.2 against diagonals, and 0.15
 /// against `cx`, which puts top-to-bottom changes before left-to-right ones.
 pub const SEL_ANISO_Q12: i64 = 4915;

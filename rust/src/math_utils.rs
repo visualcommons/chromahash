@@ -135,8 +135,8 @@ pub fn cbrt_halley(x: f64) -> f64 {
     if x == 0.0 {
         return 0.0;
     }
-    let sign = x < 0.0;
-    let x = if sign { -x } else { x };
+    let signed = x;
+    let x = x.abs();
 
     // Seed via signed int64 biased-exponent division (MUST be signed, not u64)
     let bits = x.to_bits();
@@ -157,7 +157,7 @@ pub fn cbrt_halley(x: f64) -> f64 {
         y = t4 / den;
     }
 
-    if sign { -y } else { y }
+    y.copysign(signed)
 }
 
 /// Signed cube root per spec §2.4: cbrt(x) = sign(x) × |x|^(1/3).
@@ -195,9 +195,7 @@ pub fn portable_cos(x: f64) -> f64 {
     }
 
     // Reduce to [0, π] using cos(2π - x) = cos(x)
-    if x > PI {
-        x = TWO_PI - x;
-    }
+    x = x.min(TWO_PI - x);
 
     // Reduce to [0, π/2] using cos(π - x) = -cos(x)
     let negate = x > HALF_PI;
@@ -397,7 +395,7 @@ mod tests {
     fn kernels_are_exact_at_their_boundaries() {
         // The kernels' local `LN2`, `PI`, `TWO_PI` and `HALF_PI` literals are
         // these constants rounded to f64, so they are the same bits.
-        use std::f64::consts::{FRAC_PI_2, LN_2 as LN2, PI, TAU};
+        use std::f64::consts::{FRAC_PI_2, LN_2 as LN2};
         // A power of two range-reduces to m = 1 exactly, so the series adds
         // nothing and ln is e·LN2 to the bit. Reducing m = 1 once more (a
         // `<=` in the doubling loop) would sum the series at m = 2 instead,
@@ -419,9 +417,16 @@ mod tests {
         // the quadrant fold (`x > HALF_PI`) must not negate it.
         assert_eq!(portable_cos(FRAC_PI_2), 5.260236690673992e-13);
         assert_eq!(portable_cos(-FRAC_PI_2), 5.260236690673992e-13);
-        // Premise of the `x > PI` exclusion in .cargo/mutants.toml: at x = π
-        // the fold computes 2π - π, which is π again, so `>` and `>=` agree.
-        assert_eq!(TAU - PI, PI);
+        // Rounding `k` to any other whole number still gives nearly the right
+        // answer, but not these bits, which come from spec/reference.py.
+        for (x, bits) in [
+            (0.1, 0x3ff1aec7b35a00d2_u64),
+            (1.0, 0x4005bf0a8b145768),
+            (-1.0, 0x3fd78b56362cef39),
+            (-3.7, 0x3f99511fc6871045),
+        ] {
+            assert_eq!(portable_exp(x).to_bits(), bits, "exp({x})");
+        }
     }
 
     #[test]
