@@ -1,5 +1,7 @@
 # chromahash
 
+[![HAI Scale: A1 — Mostly automated](https://haiscale.amolven.com/badge/A1.svg)](https://haiscale.amolven.com/A1/)
+
 > Modern, high-quality image placeholder representation for professional formats (LQIP)
 
 chromahash is a multi-language library implementing a compact, high-fidelity Low Quality Image Placeholder (LQIP) format. All nine implementations are spec-compatible — identical input produces identical output across languages.
@@ -114,9 +116,4 @@ hk install
 
 ## License
 
-Licensed under either of:
-
-- [MIT License](LICENSE-MIT)
-- [Apache License, Version 2.0](LICENSE-APACHE)
-
-at your option.
+[MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).
