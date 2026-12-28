@@ -8,7 +8,7 @@
 //! | bytes | field |
 //! |---|---|
 //! | 0 | flags, below |
-//! | 1 | output gamut, as `i8` widened to the ABI's `int32_t`: 0–4 name a gamut, every other value must be refused |
+//! | 1 | output gamut, as `i8` widened to the ABI's `int32_t`: 0–2 name an output gamut, every other value must be refused |
 //! | 2..6 | `max_width`, u32 LE |
 //! | 6..10 | `max_height`, u32 LE |
 //! | 10..12 | `chromahash_as_bytes` output capacity, u16 LE |
@@ -21,27 +21,25 @@
 
 use std::ptr;
 
-use chromahash::{ChromaHash as Core, Gamut};
+use chromahash::{ChromaHash as Core, OutputGamut};
 use chromahash_c::{
     chromahash_as_bytes, chromahash_average_color, chromahash_byte_len, chromahash_decode,
     chromahash_decode_capped, chromahash_decode_capped_to, chromahash_decode_to, chromahash_free,
     chromahash_from_bytes, chromahash_image_free, ChromaHash, ChromaHashColor, ChromaHashGamut,
-    ChromaHashImage, ChromaHashStatus, CHROMA_HASH_GAMUT_ADOBE_RGB, CHROMA_HASH_GAMUT_BT2020,
-    CHROMA_HASH_GAMUT_DISPLAY_P3, CHROMA_HASH_GAMUT_PRO_PHOTO_RGB, CHROMA_HASH_GAMUT_SRGB,
+    ChromaHashImage, ChromaHashStatus, CHROMA_HASH_GAMUT_ADOBE_RGB, CHROMA_HASH_GAMUT_DISPLAY_P3,
+    CHROMA_HASH_GAMUT_SRGB,
 };
 use libfuzzer_sys::fuzz_target;
 
 const HEADER: usize = 12;
 
-/// The core gamut a `CHROMA_HASH_GAMUT_*` value names, or `None` for any
+/// The output gamut a `CHROMA_HASH_GAMUT_*` value names, or `None` for any
 /// other `int32_t`, which the ABI must refuse with `InvalidData`.
-fn core_gamut(g: ChromaHashGamut) -> Option<Gamut> {
+fn core_gamut(g: ChromaHashGamut) -> Option<OutputGamut> {
     match g {
-        CHROMA_HASH_GAMUT_SRGB => Some(Gamut::Srgb),
-        CHROMA_HASH_GAMUT_DISPLAY_P3 => Some(Gamut::DisplayP3),
-        CHROMA_HASH_GAMUT_ADOBE_RGB => Some(Gamut::AdobeRgb),
-        CHROMA_HASH_GAMUT_BT2020 => Some(Gamut::Bt2020),
-        CHROMA_HASH_GAMUT_PRO_PHOTO_RGB => Some(Gamut::ProPhotoRgb),
+        CHROMA_HASH_GAMUT_SRGB => Some(OutputGamut::Srgb),
+        CHROMA_HASH_GAMUT_DISPLAY_P3 => Some(OutputGamut::DisplayP3),
+        CHROMA_HASH_GAMUT_ADOBE_RGB => Some(OutputGamut::AdobeRgb),
         _ => None,
     }
 }
@@ -218,7 +216,7 @@ fuzz_target!(|data: &[u8]| {
         } else {
             let mut image = empty_image();
             assert_eq!(decode(&mut image), ChromaHashStatus::Ok);
-            let in_gamut = gamut.unwrap_or(Gamut::Srgb);
+            let in_gamut = gamut.unwrap_or(OutputGamut::Srgb);
             let (w, h, rgba) = match entry {
                 0 => core.decode(),
                 1 => core.decode_to(in_gamut),

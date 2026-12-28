@@ -10,7 +10,7 @@
 //! [`DecodeInput`] and [`EncodeInput`]; `seeds.py` writes the seed corpora in
 //! exactly these layouts, so the two must change together.
 
-use chromahash::{ChromaHash, ChromaHashError, FORMAT_VERSION, Gamut, MAX_TIER};
+use chromahash::{ChromaHash, ChromaHashError, FORMAT_VERSION, Gamut, MAX_TIER, OutputGamut};
 
 /// §2.6: the fixed header is 54 bits, so anything shorter than 7 bytes is
 /// rejected before byte 0 is read.
@@ -122,6 +122,13 @@ pub fn gamut(byte: u8) -> Gamut {
     GAMUTS[byte as usize % GAMUTS.len()]
 }
 
+/// The gamuts a hash renders into, in the same order.
+pub const OUTPUT_GAMUTS: [OutputGamut; 3] = [
+    OutputGamut::Srgb,
+    OutputGamut::DisplayP3,
+    OutputGamut::AdobeRgb,
+];
+
 fn u16_le(b: &[u8]) -> u16 {
     u16::from_le_bytes([b[0], b[1]])
 }
@@ -134,7 +141,7 @@ fn u32_le(b: &[u8]) -> u32 {
 ///
 /// | bytes | field |
 /// |---|---|
-/// | 0 | output gamut (`% 5`, C ABI order) |
+/// | 0 | output gamut (`% 3`, C ABI order) |
 /// | 1..5 | `max_w`, u32 LE |
 /// | 5..9 | `max_h`, u32 LE |
 /// | 9.. | hash bytes; the shortest prefix that validates is decoded |
@@ -143,7 +150,7 @@ fn u32_le(b: &[u8]) -> u32 {
 /// mutation that appends or overwrites trailing bytes decodable, so the fuzzer
 /// spends its time in the decoder instead of in `LengthMismatch`.
 pub struct DecodeInput<'a> {
-    pub gamut: Gamut,
+    pub gamut: OutputGamut,
     pub max_w: u32,
     pub max_h: u32,
     pub hash: &'a [u8],
@@ -157,7 +164,7 @@ impl<'a> DecodeInput<'a> {
             return None;
         }
         Some(Self {
-            gamut: gamut(data[0]),
+            gamut: OUTPUT_GAMUTS[data[0] as usize % OUTPUT_GAMUTS.len()],
             max_w: u32_le(&data[1..5]),
             max_h: u32_le(&data[5..9]),
             hash: &data[DECODE_HEADER..],

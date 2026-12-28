@@ -6,6 +6,7 @@ favours short and literal over fast. Section numbers refer to the text.
 """
 
 import bisect
+import functools
 import math
 import struct
 from collections.abc import Callable, Iterable, Sequence
@@ -120,10 +121,17 @@ SOURCES: dict[str, tuple[Callable[[float], float], list]] = {
 }
 
 
-def shown_linear(lab: Vector) -> list[float]:
-    """The clamped linear sRGB a decoder shows for an OKLAB colour."""
+OUTPUTS: dict[str, tuple[Callable[[float], float], list]] = {
+    "sRGB": (linear_to_srgb, c.M1_INV_SRGB),
+    "Display P3": (linear_to_srgb, c.M1_INV_DISPLAY_P3),
+    "Adobe RGB": (lambda x: power(x, 1 / 2.2), c.M1_INV_ADOBE_RGB),
+}
+
+
+def shown_linear(lab: Vector, m1_inv: list = c.M1_INV_SRGB) -> list[float]:
+    """The clamped linear light a decoder shows for an OKLAB colour."""
     lms = transform(c.M2_INV, (clamp(lab[0], 0.0, 1.0), lab[1], lab[2]))
-    return [clamp(v, 0.0, 1.0) for v in transform(c.M1_INV_SRGB, [v * v * v for v in lms])]
+    return [clamp(v, 0.0, 1.0) for v in transform(m1_inv, [v * v * v for v in lms])]
 
 
 # --- 6 Transform ---
@@ -442,8 +450,14 @@ def encode(w: int, h: int, rgba: Sequence[int], gamut: str, tier: int) -> list[i
 # --- 11 Decoding ---
 
 
+@functools.cache
+def gamma_table(output: str) -> list[int]:
+    """12.6: the 8-bit level of 4096 steps of linear light."""
+    return [unit_code(OUTPUTS[output][0](i / 4095.0), 8) for i in range(4096)]
+
+
 class Hash:
-    """The fields of a valid hash, and the two ways to show it, in sRGB."""
+    """The fields of a valid hash, and the two ways to show it."""
 
     def __init__(self, raw: Sequence[int]) -> None:
         self._bits = int.from_bytes(bytes(raw), "little")
@@ -468,21 +482,24 @@ class Hash:
         for (field, mu), scale in zip(channels, scales):
             table = levels(field.bits, mu)
             self.ac.append([table[self._take(field.bits)] * scale for _ in range(field.count)])
-        self.gamma = [unit_code(linear_to_srgb(i / 4095.0), 8) for i in range(4096)]
 
     def _take(self, width: int) -> int:
         code = self._bits & ((1 << width) - 1)
         self._bits >>= width
         return code
 
-    def _pixel(self, values: Vector) -> list[int]:
-        rgb = [self.gamma[round_half_away_from_zero(v * 4095.0)] for v in shown_linear(values)]
+    def _pixel(self, values: Vector, output: str) -> list[int]:
+        gamma, m1_inv = gamma_table(output), OUTPUTS[output][1]
+        light = shown_linear(values, m1_inv)
+        rgb = [gamma[round_half_away_from_zero(v * 4095.0)] for v in light]
         return rgb + [unit_code(values[3], 8) if self.has_alpha else 255]
 
     def average_color(self) -> list[int]:
-        return self._pixel(self.means)
+        return self._pixel(self.means, "sRGB")
 
-    def render(self, max_w: int, max_h: int) -> tuple[int, int, list[int]]:
+    def render(
+        self, max_w: int, max_h: int, output: str = "sRGB"
+    ) -> tuple[int, int, list[int]]:
         w, h = decode_output_size(self.aspect, self.tier)
         order = select_coefficients(self.aspect, self.tier, max(map(len, self.ac)))
         w, h = min(w, max_w), min(h, max_h)
@@ -498,5 +515,5 @@ class Hash:
                             wave = v * cos_x[cx][x] * cos_y[cy][y]
                             value += wave * (2.0 if cx else 1.0) * (2.0 if cy else 1.0)
                     values.append(value)
-                out += self._pixel(values)
+                out += self._pixel(values, output)
         return w, h, out

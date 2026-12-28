@@ -14,6 +14,7 @@ of integers from 0 to 255.
 | `integration-encode.json` | Picture to hash and mean colour, at tiers 0 to 2 | §10 |
 | `integration-decode.json` | Hash to pixels at the natural size | §11 |
 | `integration-decode-capped.json` | Hash to pixels within a size limit | §11 |
+| `integration-decode-to.json` | Hash to pixels in Display P3 and Adobe RGB. A case with `max_width` and `max_height` is limited to that size | §5.2, §11 |
 | `unit-validate.json` | Which byte strings are accepted, and the error for the rest | §2.6 |
 | `unit-color.json` | RGB to OKLAB and back | §4, §5 |
 | `unit-selection.json` | Which frequencies a hash stores, in order | §6 |

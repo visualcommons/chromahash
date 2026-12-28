@@ -9,7 +9,7 @@ use crate::aspect::decode_output_size;
 use crate::bits::BitReader;
 use crate::color::oklab_to_linear_output;
 use crate::constants::{
-    ALPHA_DC_BITS, ALPHA_SCALE_BITS, AcField, Gamut, MAX_ALPHA_SCALE, MU_C, MU_L, ac_layout,
+    ALPHA_DC_BITS, ALPHA_SCALE_BITS, AcField, MAX_ALPHA_SCALE, MU_C, MU_L, OutputGamut, ac_layout,
 };
 use crate::dct::{CosTable, inverse_at};
 use crate::header::{Header, scale_value, unit_value};
@@ -58,7 +58,7 @@ impl Channel {
     }
 }
 
-fn render(hash: &[u8], w: usize, h: usize, output: Gamut) -> Vec<u8> {
+fn render(hash: &[u8], w: usize, h: usize, output: OutputGamut) -> Vec<u8> {
     let (header, mut rest) = Header::read(hash);
     let [l_dc, a_dc, b_dc] = header.mean_oklab();
     let [l_scale, a_scale, b_scale] = header.scales();
@@ -102,8 +102,8 @@ fn render(hash: &[u8], w: usize, h: usize, output: Gamut) -> Vec<u8> {
 }
 
 /// Decode at the natural size, no larger than `max_w` × `max_h`, into sRGB,
-/// Display P3 or Adobe RGB. Other gamuts render as sRGB.
-pub fn decode(hash: &[u8], max_w: u32, max_h: u32, output: Gamut) -> (u32, u32, Vec<u8>) {
+/// Display P3 or Adobe RGB.
+pub fn decode(hash: &[u8], max_w: u32, max_h: u32, output: OutputGamut) -> (u32, u32, Vec<u8>) {
     let (header, _) = Header::read(hash);
     let (w, h) = decode_output_size(header.aspect, header.tier);
     let (w, h) = (w.min(max_w), h.min(max_h));
@@ -114,9 +114,9 @@ pub fn decode(hash: &[u8], max_w: u32, max_h: u32, output: Gamut) -> (u32, u32, 
 pub fn average_color(hash: &[u8]) -> [u8; 4] {
     let (header, mut rest) = Header::read(hash);
     let [l, a, b] = header.mean_oklab();
-    let gamma = GammaTable::shared(Gamut::Srgb);
-    let [r, g, b] =
-        oklab_to_linear_output([clamp01(l), a, b], Gamut::Srgb).map(|v| gamma.encode(clamp01(v)));
+    let gamma = GammaTable::shared(OutputGamut::Srgb);
+    let [r, g, b] = oklab_to_linear_output([clamp01(l), a, b], OutputGamut::Srgb)
+        .map(|v| gamma.encode(clamp01(v)));
     let opacity = if header.has_alpha {
         unit_value(rest.take(ALPHA_DC_BITS), ALPHA_DC_BITS)
     } else {

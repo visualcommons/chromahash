@@ -27,10 +27,10 @@ use std::sync::Arc;
 
 use chromahash::{
     BatchEncoder as CoreBatch, ChromaHash as CoreHash, Gamut as CoreGamut, ImageInput as CoreInput,
-    MAX_TIER,
+    OutputGamut, MAX_TIER,
 };
 
-/// Source/target color space: one of the `CHROMA_HASH_GAMUT_*` constants, which
+/// Source or output color space: one of the `CHROMA_HASH_GAMUT_*` constants, which
 /// mirror [`chromahash::Gamut`]. Any other value is rejected with
 /// [`ChromaHashStatus::InvalidData`].
 ///
@@ -62,6 +62,11 @@ fn gamut_from_abi(g: ChromaHashGamut) -> Option<CoreGamut> {
         CHROMA_HASH_GAMUT_PRO_PHOTO_RGB => Some(CoreGamut::ProPhotoRgb),
         _ => None,
     }
+}
+
+/// The same for a decode, which has fewer gamuts to render into.
+fn output_from_abi(g: ChromaHashGamut) -> Option<OutputGamut> {
+    gamut_from_abi(g).and_then(|g| OutputGamut::try_from(g).ok())
 }
 
 // ─── quality tiers ────────────────────────────────────────────────────────────
@@ -106,7 +111,8 @@ pub enum ChromaHashStatus {
     /// The bytes are not a valid ChromaHash (bad version, tier, reserved bit,
     /// or the length does not match the self-describing header), or an
     /// argument is out of range (a quality tier above `CHROMAHASH_MAX_TIER`, or
-    /// a gamut no `CHROMA_HASH_GAMUT_*` constant names).
+    /// a gamut no `CHROMA_HASH_GAMUT_*` constant names or, for a decode, one a
+    /// hash can't be rendered into).
     InvalidData = 5,
 }
 
@@ -125,8 +131,8 @@ pub struct ChromaHashBatchEncoder {
     inner: CoreBatch,
 }
 
-/// A decoded RGBA image (≤ 32×32 px). `rgba` is library-owned and row-major,
-/// 4 bytes/pixel (R, G, B, A); release the whole struct with
+/// A decoded RGBA image, at most 64 px on each side. `rgba` is library-owned and
+/// row-major, 4 bytes/pixel (R, G, B, A); release the whole struct with
 /// [`chromahash_image_free`].
 #[repr(C)]
 pub struct ChromaHashImage {
@@ -230,8 +236,8 @@ pub unsafe extern "C" fn chromahash_encode(
 }
 
 /// Encode an RGBA image at an explicit quality tier (`0..=2`, ordered by
-/// quality; `1` is the 32-byte default and `0` the 21-byte compact tier, each
-/// higher code ~4× larger). Rejects an out-of-range tier, or a gamut no
+/// quality; `0` is the 21-byte compact tier, `1` the 32-byte default and `2` the
+/// 108-byte one). Rejects an out-of-range tier, or a gamut no
 /// `CHROMA_HASH_GAMUT_*` constant names, with
 /// [`ChromaHashStatus::InvalidData`]. On success `*out_hash` receives a new
 /// handle to free with [`chromahash_free`].
@@ -379,7 +385,7 @@ unsafe fn decode_into(
     if hash.is_null() || out_image.is_null() {
         return ChromaHashStatus::NullPointer;
     }
-    let Some(output) = gamut_from_abi(output) else {
+    let Some(output) = output_from_abi(output) else {
         return ChromaHashStatus::InvalidData;
     };
     let handle = &*hash;
@@ -399,8 +405,9 @@ unsafe fn decode_into(
     }
 }
 
-/// Decode into an sRGB RGBA image (≤ 32×32 px). `*out_image` receives a library-owned
-/// image to release with [`chromahash_image_free`].
+/// Decode into an sRGB RGBA image, at most 32 px on each side, or 64 at the
+/// highest tier. `*out_image` receives a library-owned image to release with
+/// [`chromahash_image_free`].
 #[no_mangle]
 pub unsafe extern "C" fn chromahash_decode(
     hash: *const ChromaHash,
@@ -409,9 +416,9 @@ pub unsafe extern "C" fn chromahash_decode(
     decode_into(hash, out_image, None, CHROMA_HASH_GAMUT_SRGB)
 }
 
-/// Decode into an RGBA image in the given output gamut (sRGB / Display P3 /
-/// Adobe RGB; BT.2020 and ProPhoto RGB fall back to sRGB). Rejects a gamut no
-/// `CHROMA_HASH_GAMUT_*` constant names with [`ChromaHashStatus::InvalidData`].
+/// Decode into an RGBA image in the given output gamut: sRGB, Display P3 or
+/// Adobe RGB. Rejects any other, BT.2020 and ProPhoto RGB included, with
+/// [`ChromaHashStatus::InvalidData`].
 /// `*out_image` receives a library-owned image to release with
 /// [`chromahash_image_free`].
 #[no_mangle]

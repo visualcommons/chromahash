@@ -8,6 +8,7 @@ import {
   averageColor,
   decode,
   decodeCapped,
+  decodeCappedTo,
   decodeTo,
   isVersionSupported,
 } from "./decode.ts";
@@ -108,6 +109,49 @@ describe("pure-TS decodeCapped (spec vectors)", () => {
       }
     });
   }
+});
+
+interface DecodeToVector {
+  name: string;
+  input: {
+    hash: number[];
+    output: OutputGamut;
+    max_width?: number;
+    max_height?: number;
+  };
+  expected: { width: number; height: number; rgba: number[] };
+}
+
+describe("pure-TS decodeTo (spec vectors)", () => {
+  for (const vec of loadVectors<DecodeToVector[]>(
+    "integration-decode-to.json",
+  )) {
+    it(`decode to ${vec.name}`, () => {
+      const hash = new Uint8Array(vec.input.hash);
+      const { output, max_width: maxW, max_height: maxH } = vec.input;
+      // Without a limit, the render has the natural size.
+      const out =
+        maxW === undefined || maxH === undefined
+          ? decodeTo(hash, output)
+          : decodeCappedTo(hash, maxW, maxH, output);
+      assert.equal(out.w, vec.expected.width, "width mismatch");
+      assert.equal(out.h, vec.expected.height, "height mismatch");
+      assert.deepEqual([...out.rgba], vec.expected.rgba);
+    });
+  }
+
+  it("rejects a gamut that is only a source", () => {
+    const [vec] = loadVectors<DecodeToVector[]>("integration-decode-to.json");
+    const hash = new Uint8Array(vec?.input.hash ?? []);
+    for (const gamut of ["BT.2020", "ProPhoto RGB"] as string[]) {
+      const output = gamut as OutputGamut;
+      assert.throws(() => decodeTo(hash, output), /not an output gamut/);
+      assert.throws(
+        () => decodeCappedTo(hash, 8, 8, output),
+        /not an output gamut/,
+      );
+    }
+  });
 });
 
 interface EncodeVector {

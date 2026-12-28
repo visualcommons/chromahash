@@ -10,6 +10,48 @@ pub enum Gamut {
     ProPhotoRgb,
 }
 
+/// A colour space a hash can be rendered into.
+///
+/// Fewer than [`Gamut`]: the stored chroma just covers these three, and the
+/// others are not display targets. BT.2020 would also need the HDR brightness
+/// that encoding removed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OutputGamut {
+    #[default]
+    Srgb,
+    DisplayP3,
+    AdobeRgb,
+}
+
+/// A [`Gamut`] that a hash can be encoded from but not rendered into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnsupportedOutputGamut(pub Gamut);
+
+impl core::fmt::Display for UnsupportedOutputGamut {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(
+            f,
+            "{:?} is not an output gamut (use sRGB, Display P3 or Adobe RGB)",
+            self.0
+        )
+    }
+}
+
+impl std::error::Error for UnsupportedOutputGamut {}
+
+impl TryFrom<Gamut> for OutputGamut {
+    type Error = UnsupportedOutputGamut;
+
+    fn try_from(gamut: Gamut) -> Result<Self, Self::Error> {
+        match gamut {
+            Gamut::Srgb => Ok(Self::Srgb),
+            Gamut::DisplayP3 => Ok(Self::DisplayP3),
+            Gamut::AdobeRgb => Ok(Self::AdobeRgb),
+            Gamut::Bt2020 | Gamut::ProPhotoRgb => Err(UnsupportedOutputGamut(gamut)),
+        }
+    }
+}
+
 /// M2: LMS (cube-root) → OKLAB [L, a, b] (Ottosson).
 pub const M2: [[f64; 3]; 3] = [
     [0.2104542553, 0.7936177850, -0.0040720468],
@@ -92,23 +134,21 @@ impl Gamut {
             Gamut::ProPhotoRgb => &M1_PROPHOTO_RGB,
         }
     }
+}
 
-    /// Return the inverse M1 matrix (LMS → linear gamut RGB) for rendering
-    /// decode output **to** this gamut. Only sRGB / Display P3 / Adobe RGB are
-    /// valid display-output gamuts; BT.2020 (HDR PQ, no clean SDR inverse) and
-    /// ProPhoto (not a display gamut) fall back to sRGB output.
+impl OutputGamut {
+    /// The inverse M1 matrix (LMS → linear RGB of this gamut), used at decode.
     pub(crate) fn m1_inv_matrix(self) -> &'static [[f64; 3]; 3] {
         match self {
-            Gamut::DisplayP3 => &M1_INV_DISPLAY_P3,
-            Gamut::AdobeRgb => &M1_INV_ADOBE_RGB,
-            Gamut::Srgb | Gamut::Bt2020 | Gamut::ProPhotoRgb => &M1_INV_SRGB,
+            Self::Srgb => &M1_INV_SRGB,
+            Self::DisplayP3 => &M1_INV_DISPLAY_P3,
+            Self::AdobeRgb => &M1_INV_ADOBE_RGB,
         }
     }
 
-    /// Whether decode output to this gamut uses the Adobe RGB gamma (γ = 2.2).
-    /// sRGB and Display P3 share the sRGB piecewise transfer; the sRGB fallback
-    /// gamuts (BT.2020/ProPhoto) use sRGB too.
-    pub(crate) fn output_uses_adobe_gamma(self) -> bool {
-        matches!(self, Gamut::AdobeRgb)
+    /// Whether this gamut uses the Adobe RGB curve (γ = 2.2). sRGB and
+    /// Display P3 share the sRGB one.
+    pub(crate) fn uses_adobe_gamma(self) -> bool {
+        matches!(self, Self::AdobeRgb)
     }
 }

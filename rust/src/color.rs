@@ -1,4 +1,4 @@
-use crate::constants::{Gamut, M2, M2_INV};
+use crate::constants::{Gamut, M2, M2_INV, OutputGamut};
 use crate::math_utils::{cbrt_halley, clamp01, matvec3};
 use crate::transfer::{self, srgb_gamma};
 
@@ -16,14 +16,13 @@ pub fn linear_rgb_to_oklab(rgb: [f64; 3], gamut: Gamut) -> [f64; 3] {
 
 /// Convert OKLAB to linear sRGB.
 pub fn oklab_to_linear_srgb(lab: [f64; 3]) -> [f64; 3] {
-    oklab_to_linear_output(lab, Gamut::Srgb)
+    oklab_to_linear_output(lab, OutputGamut::Srgb)
 }
 
 /// Convert OKLAB to linear RGB in the given **output** gamut (LMS → gamut RGB).
-/// sRGB / Display P3 / Adobe RGB are real display targets; BT.2020 / ProPhoto
-/// fall back to sRGB (see `Gamut::m1_inv_matrix`). The caller clips each channel
+/// The caller clips each channel
 /// to [0, 1] before the gamma encode (relative-colorimetric, §12.6).
-pub fn oklab_to_linear_output(lab: [f64; 3], output: Gamut) -> [f64; 3] {
+pub fn oklab_to_linear_output(lab: [f64; 3], output: OutputGamut) -> [f64; 3] {
     let lms_cbrt = matvec3(&M2_INV, lab);
     let lms = [
         lms_cbrt[0] * lms_cbrt[0] * lms_cbrt[0],

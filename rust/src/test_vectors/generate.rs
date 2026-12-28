@@ -10,7 +10,7 @@ use crate::aspect::{decode_aspect, decode_output_size, encode_aspect};
 use crate::bits::{read_bits, write_bits};
 use crate::color::{gamma_rgb_to_oklab, linear_rgb_to_oklab, oklab_to_linear_srgb};
 use crate::constants::{
-    COMPACT_TIER, DEFAULT_TIER, Gamut, MU_C, MU_L, TIER_BITS, VERSION_BITS, ac_layout,
+    COMPACT_TIER, DEFAULT_TIER, Gamut, MU_C, MU_L, OutputGamut, TIER_BITS, VERSION_BITS, ac_layout,
 };
 use crate::math_utils::{cbrt_halley, cbrt_signed};
 use crate::mulaw::MuLaw;
@@ -57,6 +57,7 @@ fn generate_test_vectors() {
     write("integration-encode.json", encode());
     write("integration-decode.json", decode());
     write("integration-decode-capped.json", decode_capped());
+    write("integration-decode-to.json", decode_to());
     write("unit-validate.json", validate());
 }
 
@@ -434,6 +435,49 @@ fn decode_capped() -> Vec<String> {
         )
     };
     images.into_iter().map(one).collect()
+}
+
+/// Renders into the wide output gamuts, of colours that sRGB would clip. Each
+/// tier, opaque and with alpha, at the natural size and at a smaller one, which
+/// the input then names. Wide sources keep the rasters small.
+fn decode_to() -> Vec<String> {
+    let outputs = [
+        (OutputGamut::DisplayP3, Gamut::DisplayP3),
+        (OutputGamut::AdobeRgb, Gamut::AdobeRgb),
+    ];
+    let images = [
+        ("vivid_ramp", vivid_ramp as fn(u32, u32) -> Vec<u8>),
+        ("alpha_ramp", alpha_ramp),
+    ];
+    let mut cases = Vec::new();
+    for (output, source) in outputs {
+        for (image, draw) in images {
+            for tier in 0..=MAX_TIER {
+                let rgba = draw(64, 4);
+                let hash = ChromaHash::encode_with_quality(64, 4, &rgba, source, tier);
+                let bytes = list(hash.as_bytes());
+                let gamut = gamut_name(source);
+                let (_, _, plain) = hash.decode();
+                for cap in [None, Some((16, 3))] {
+                    let (size, limits, decoded) = match cap {
+                        None => ("natural".into(), String::new(), hash.decode_to(output)),
+                        Some((w, h)) => (
+                            format!("{w}x{h}"),
+                            format!(r#", "max_width": {w}, "max_height": {h}"#),
+                            hash.decode_capped_to(w, h, output),
+                        ),
+                    };
+                    assert_ne!(decoded.2, plain, "sRGB must not pass for {gamut}");
+                    cases.push(case(
+                        format!("{image}_t{tier}_{gamut}_{size}"),
+                        format!(r#"{{ "hash": {bytes}, "output": "{gamut}"{limits} }}"#),
+                        rendered(decoded),
+                    ));
+                }
+            }
+        }
+    }
+    cases
 }
 
 /// What `from_bytes` says about valid and broken hashes: `ok`, or the name of

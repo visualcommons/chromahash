@@ -94,6 +94,31 @@ def test_integration_decode_capped():
         assert list(rgba) == tc["expected"]["rgba"], f"{name}: rgba mismatch"
 
 
+def test_integration_decode_to():
+    for tc in load_vectors("integration-decode-to.json"):
+        name = tc["name"]
+        inp = tc["input"]
+        ch = ChromaHash.from_bytes(bytes(inp["hash"]))
+        output = gamut_from_name(inp["output"])
+        # Without a limit, the render has the natural size.
+        if "max_width" in inp:
+            w, h, rgba = ch.decode_capped(inp["max_width"], inp["max_height"], output)
+        else:
+            w, h, rgba = ch.decode(output)
+        assert w == tc["expected"]["width"], f"{name}: width"
+        assert h == tc["expected"]["height"], f"{name}: height"
+        assert list(rgba) == tc["expected"]["rgba"], f"{name}: rgba mismatch"
+
+
+@pytest.mark.parametrize("gamut", [Gamut.BT2020, Gamut.PROPHOTO_RGB])
+def test_decode_rejects_a_gamut_that_is_only_a_source(gamut: Gamut):
+    ch = ChromaHash.encode(4, 4, solid_image(4, 4, 128, 64, 32, 255), Gamut.SRGB)
+    with pytest.raises(ChromaHashError.InvalidData, match="not an output gamut"):
+        ch.decode(gamut)
+    with pytest.raises(ChromaHashError.InvalidData, match="not an output gamut"):
+        ch.decode_capped(8, 8, gamut)
+
+
 # The byte length is a function of the tier alone, so assert all five rather
 # than only the default. These are the lengths spec §3.3 tabulates.
 @pytest.mark.parametrize(("tier", "expected"), [(0, 21), (1, 32), (2, 108)])

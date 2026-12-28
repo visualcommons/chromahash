@@ -2,7 +2,7 @@
 //! value. Every gamut-taking entry point must reject one that no
 //! `CHROMA_HASH_GAMUT_*` constant names with `InvalidData`, allocate nothing,
 //! and leave the out-parameter untouched — and must accept each of the five
-//! constants.
+//! constants. A decode takes only the three it can render into.
 
 use std::ptr;
 
@@ -26,6 +26,11 @@ const VALID: [ChromaHashGamut; 5] = [
     CHROMA_HASH_GAMUT_BT2020,
     CHROMA_HASH_GAMUT_PRO_PHOTO_RGB,
 ];
+
+/// Sources that are not outputs. Rendering them as sRGB instead would hand back
+/// pixels in a space the caller did not ask for.
+const SOURCE_ONLY: [ChromaHashGamut; 2] =
+    [CHROMA_HASH_GAMUT_BT2020, CHROMA_HASH_GAMUT_PRO_PHOTO_RGB];
 
 const W: u32 = 4;
 const H: u32 = 4;
@@ -95,9 +100,9 @@ fn encode_with_quality_rejects_out_of_range_gamut() {
 }
 
 #[test]
-fn decode_to_rejects_out_of_range_gamut() {
+fn decode_to_rejects_a_gamut_it_cannot_render_into() {
     let hash = valid_hash();
-    for g in OUT_OF_RANGE {
+    for g in OUT_OF_RANGE.into_iter().chain(SOURCE_ONLY) {
         let mut image = empty_image();
         let st = unsafe { chromahash_decode_to(hash, g, &mut image) };
         assert_eq!(st, ChromaHashStatus::InvalidData, "gamut {g}");
@@ -107,9 +112,9 @@ fn decode_to_rejects_out_of_range_gamut() {
 }
 
 #[test]
-fn decode_capped_to_rejects_out_of_range_gamut() {
+fn decode_capped_to_rejects_a_gamut_it_cannot_render_into() {
     let hash = valid_hash();
-    for g in OUT_OF_RANGE {
+    for g in OUT_OF_RANGE.into_iter().chain(SOURCE_ONLY) {
         let mut image = empty_image();
         let st = unsafe { chromahash_decode_capped_to(hash, 8, 8, g, &mut image) };
         assert_eq!(st, ChromaHashStatus::InvalidData, "gamut {g}");
@@ -174,15 +179,17 @@ fn every_gamut_constant_is_accepted_at_every_entry_point() {
         };
         assert_eq!(st, ChromaHashStatus::Ok, "encode_with_quality, gamut {g}");
 
-        let mut image = empty_image();
-        let st = unsafe { chromahash_decode_to(handle, g, &mut image) };
-        assert_eq!(st, ChromaHashStatus::Ok, "decode_to, gamut {g}");
-        unsafe { chromahash_image_free(&mut image) };
+        if !SOURCE_ONLY.contains(&g) {
+            let mut image = empty_image();
+            let st = unsafe { chromahash_decode_to(handle, g, &mut image) };
+            assert_eq!(st, ChromaHashStatus::Ok, "decode_to, gamut {g}");
+            unsafe { chromahash_image_free(&mut image) };
 
-        let mut image = empty_image();
-        let st = unsafe { chromahash_decode_capped_to(handle, 8, 8, g, &mut image) };
-        assert_eq!(st, ChromaHashStatus::Ok, "decode_capped_to, gamut {g}");
-        unsafe { chromahash_image_free(&mut image) };
+            let mut image = empty_image();
+            let st = unsafe { chromahash_decode_capped_to(handle, 8, 8, g, &mut image) };
+            assert_eq!(st, ChromaHashStatus::Ok, "decode_capped_to, gamut {g}");
+            unsafe { chromahash_image_free(&mut image) };
+        }
         unsafe { chromahash_free(handle) };
 
         let item = ChromaHashImageInput {

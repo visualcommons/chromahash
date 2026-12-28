@@ -36,10 +36,6 @@ mise run test
 **A changed vector is a format change, not a test update.** Say in the commit
 what changed the bytes.
 
-`decode_to`, which renders to a gamut other than sRGB, has no shared vector.
-Rust tests it, and TypeScript compares its two decoders. The other languages
-don't check its pixels.
-
 ## What each layer proves
 
 | Layer | Where | What it catches |
@@ -80,9 +76,9 @@ Nothing checks this list, so go through it when you add a binding.
 
 | Test | Why |
 |---|---|
-| All three integration vector files | They are the contract between languages |
+| All four integration vector files | They are the contract between languages |
 | A missing or empty vector file fails | Otherwise the whole check passes with nothing tested |
-| An unknown gamut fails | Falling back to sRGB hides the cause |
+| An unknown gamut fails, and so does an output gamut other than sRGB, Display P3 and Adobe RGB | Falling back to sRGB hides the cause |
 | Length (21, 32, 108) and size (32, 32, 64 px) at each tier | A test at one tier says nothing about the rest |
 | `from_bytes` rejects a wrong length, a reserved tier and a set reserved bit | A hash that is accepted must decode |
 | `encode` rejects bad dimensions, a wrong buffer length and a reserved tier | A panic across the language boundary is undefined behaviour |

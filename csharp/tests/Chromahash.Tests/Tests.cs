@@ -286,6 +286,40 @@ public class SpecVectorTests
     }
 
     [Fact]
+    public void IntegrationDecodeToVectors()
+    {
+        var cases = LoadVectors("integration-decode-to.json");
+        Assert.NotEmpty(cases);
+
+        foreach (var tc in cases)
+        {
+            string name = tc.GetProperty("name").GetString()!;
+            var input = tc.GetProperty("input");
+            CH ch = CH.FromBytes(Bytes(input.GetProperty("hash")));
+            Gamut output = Helpers.GamutFromString(input.GetProperty("output").GetString()!);
+            // Without a limit, the render has the natural size.
+            var (w, h, rgba) = input.TryGetProperty("max_width", out var maxW)
+                ? ch.DecodeCapped(maxW.GetUInt32(), input.GetProperty("max_height").GetUInt32(), output)
+                : ch.Decode(output);
+            var expected = tc.GetProperty("expected");
+
+            Assert.Equal(expected.GetProperty("width").GetUInt32(), w);
+            Assert.Equal(expected.GetProperty("height").GetUInt32(), h);
+            Assert.True(rgba.SequenceEqual(Bytes(expected.GetProperty("rgba"))), $"{name}: rgba mismatch");
+        }
+    }
+
+    [Theory]
+    [InlineData(Gamut.Bt2020)]
+    [InlineData(Gamut.ProPhotoRgb)]
+    public void DecodeRejectsAGamutThatIsOnlyASource(Gamut gamut)
+    {
+        CH hash = CH.Encode(4, 4, Helpers.SolidImage(4, 4, 128, 64, 32, 255), Gamut.Srgb);
+        Assert.Throws<ArgumentOutOfRangeException>(() => hash.Decode(gamut));
+        Assert.Throws<ArgumentOutOfRangeException>(() => hash.DecodeCapped(8, 8, gamut));
+    }
+
+    [Fact]
     public void IntegrationDecodeCappedVectors()
     {
         var cases = LoadVectors("integration-decode-capped.json");

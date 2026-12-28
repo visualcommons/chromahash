@@ -131,6 +131,50 @@ func gamutFromName(_ name: String) -> Gamut {
   }
 }
 
+// MARK: - Integration: decode into a wide gamut (spec vectors)
+
+/// `OutputGamut` has no case for a gamut that is only a source, so asking for
+/// one does not compile and needs no test.
+func outputGamutFromName(_ name: String) -> OutputGamut? {
+  switch name {
+  case "sRGB": return .sRGB
+  case "Display P3": return .displayP3
+  case "Adobe RGB": return .adobeRGB
+  default: return nil
+  }
+}
+
+@Test func integrationDecodeToVectors() throws {
+  let raw = loadVectors("integration-decode-to.json")
+  #expect(!raw.isEmpty)
+  for tc in raw {
+    let name = tc["name"] as? String ?? "?"
+    guard let input = tc["input"] as? [String: Any],
+      let hashNums = input["hash"] as? [Int],
+      let outputName = input["output"] as? String,
+      let output = outputGamutFromName(outputName),
+      let expected = tc["expected"] as? [String: Any],
+      let expectedW = expected["width"] as? Int,
+      let expectedH = expected["height"] as? Int,
+      let expectedRGBA = expected["rgba"] as? [Int]
+    else {
+      Issue.record("malformed integration-decode-to entry: \(name)")
+      continue
+    }
+    let hash = try ChromaHash.fromBytes(hashNums.map { UInt8($0) })
+    let decoded: (width: Int, height: Int, rgba: [UInt8])
+    if let maxW = input["max_width"] as? Int, let maxH = input["max_height"] as? Int {
+      decoded = hash.decodeCapped(maxWidth: maxW, maxHeight: maxH, to: output)
+    } else {
+      // Without a limit, the render has the natural size.
+      decoded = hash.decode(to: output)
+    }
+    #expect(decoded.width == expectedW, "\(name): width")
+    #expect(decoded.height == expectedH, "\(name): height")
+    #expect(decoded.rgba.map { Int($0) } == expectedRGBA, "\(name): rgba")
+  }
+}
+
 // MARK: - Public-API properties
 
 @Test func encodeDecodeRoundtripDimensions() throws {

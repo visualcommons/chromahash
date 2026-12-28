@@ -4,7 +4,7 @@ mod color;
 #[cfg(test)]
 mod tests;
 
-pub use color::Gamut;
+pub use color::{Gamut, OutputGamut, UnsupportedOutputGamut};
 pub(crate) use color::{M2, M2_INV};
 
 /// Wire-format generation, stored in the `version` field of byte 0. See

@@ -8,12 +8,13 @@ use std::ptr;
 use chromahash_c::{
     chromahash_as_bytes, chromahash_average_color, chromahash_batch_encode,
     chromahash_batch_encoder_free, chromahash_batch_encoder_new, chromahash_byte_len,
-    chromahash_decode, chromahash_decode_capped, chromahash_encode, chromahash_encode_with_quality,
-    chromahash_free, chromahash_from_bytes, chromahash_image_free, ChromaHash, ChromaHashColor,
-    ChromaHashGamut, ChromaHashImage, ChromaHashImageInput, ChromaHashStatus,
-    CHROMAHASH_COMPACT_TIER, CHROMAHASH_DEFAULT_TIER, CHROMAHASH_FORMAT_VERSION,
-    CHROMAHASH_MAX_TIER, CHROMA_HASH_GAMUT_ADOBE_RGB, CHROMA_HASH_GAMUT_BT2020,
-    CHROMA_HASH_GAMUT_DISPLAY_P3, CHROMA_HASH_GAMUT_PRO_PHOTO_RGB, CHROMA_HASH_GAMUT_SRGB,
+    chromahash_decode, chromahash_decode_capped, chromahash_decode_capped_to, chromahash_decode_to,
+    chromahash_encode, chromahash_encode_with_quality, chromahash_free, chromahash_from_bytes,
+    chromahash_image_free, ChromaHash, ChromaHashColor, ChromaHashGamut, ChromaHashImage,
+    ChromaHashImageInput, ChromaHashStatus, CHROMAHASH_COMPACT_TIER, CHROMAHASH_DEFAULT_TIER,
+    CHROMAHASH_FORMAT_VERSION, CHROMAHASH_MAX_TIER, CHROMA_HASH_GAMUT_ADOBE_RGB,
+    CHROMA_HASH_GAMUT_BT2020, CHROMA_HASH_GAMUT_DISPLAY_P3, CHROMA_HASH_GAMUT_PRO_PHOTO_RGB,
+    CHROMA_HASH_GAMUT_SRGB,
 };
 use serde_json::Value;
 
@@ -28,6 +29,10 @@ const DECODE_VECTORS: &str = include_str!(concat!(
 const DECODE_CAPPED_VECTORS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../spec/test-vectors/integration-decode-capped.json"
+));
+const DECODE_TO_VECTORS: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../spec/test-vectors/integration-decode-to.json"
 ));
 
 fn gamut_from_str(s: &str) -> ChromaHashGamut {
@@ -445,4 +450,57 @@ fn exported_tier_constants_match_the_core() {
     // And the codes are ordered by quality, with the default not at zero.
     assert!(CHROMAHASH_COMPACT_TIER < CHROMAHASH_DEFAULT_TIER);
     assert!(CHROMAHASH_DEFAULT_TIER < CHROMAHASH_MAX_TIER);
+}
+
+#[test]
+fn integration_decode_to_vectors() {
+    let cases: Value = serde_json::from_str(DECODE_TO_VECTORS).expect("parse decode-to vectors");
+    let cases = cases.as_array().expect("decode-to vectors: an array");
+    assert!(!cases.is_empty(), "no decode-to vectors found");
+
+    for case in cases {
+        let name = case["name"].as_str().unwrap_or("<unnamed>");
+        let input = &case["input"];
+        let output = gamut_from_str(input["output"].as_str().expect("output"));
+        // Without a limit, the render has the natural size.
+        let limit = input.get("max_width").map(|w| {
+            let h = &input["max_height"];
+            (w.as_u64().unwrap() as u32, h.as_u64().unwrap() as u32)
+        });
+        let hash = bytes(&input["hash"]);
+        let mut handle: *mut ChromaHash = ptr::null_mut();
+        let status = unsafe { chromahash_from_bytes(hash.as_ptr(), hash.len(), &mut handle) };
+        assert_eq!(status, ChromaHashStatus::Ok, "{name}: from_bytes error");
+
+        let mut result = ChromaHashImage {
+            width: 0,
+            height: 0,
+            rgba: ptr::null_mut(),
+            rgba_len: 0,
+        };
+        let status = match limit {
+            None => unsafe { chromahash_decode_to(handle, output, &mut result) },
+            Some((w, h)) => unsafe {
+                chromahash_decode_capped_to(handle, w, h, output, &mut result)
+            },
+        };
+        assert_eq!(status, ChromaHashStatus::Ok, "{name}: decode error");
+        let rgba = unsafe { std::slice::from_raw_parts(result.rgba, result.rgba_len) };
+
+        let expected = &case["expected"];
+        assert_eq!(
+            Some(result.width as u64),
+            expected["width"].as_u64(),
+            "{name}: width"
+        );
+        assert_eq!(
+            Some(result.height as u64),
+            expected["height"].as_u64(),
+            "{name}: height"
+        );
+        assert_eq!(rgba, bytes(&expected["rgba"]), "{name}: rgba mismatch");
+
+        unsafe { chromahash_image_free(&mut result) };
+        unsafe { chromahash_free(handle) };
+    }
 }

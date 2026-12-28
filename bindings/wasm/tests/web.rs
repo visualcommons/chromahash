@@ -20,6 +20,10 @@ const DECODE_CAPPED_VECTORS: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../spec/test-vectors/integration-decode-capped.json"
 ));
+const DECODE_TO_VECTORS: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../spec/test-vectors/integration-decode-to.json"
+));
 
 fn gamut_from_str(s: &str) -> Gamut {
     match s {
@@ -266,5 +270,57 @@ fn integration_decode_capped_vectors() {
             "{name}: rgba mismatch"
         );
         assert!(result.width <= max_w && result.height <= max_h);
+    }
+}
+
+#[wasm_bindgen_test]
+fn integration_decode_to_vectors() {
+    let cases: Value = serde_json::from_str(DECODE_TO_VECTORS).expect("parse decode-to vectors");
+    let cases = cases.as_array().expect("decode-to vectors: an array");
+    assert!(!cases.is_empty(), "no decode-to vectors found");
+
+    for case in cases {
+        let name = case["name"].as_str().unwrap_or("<unnamed>");
+        let input = &case["input"];
+        let output = gamut_from_str(input["output"].as_str().expect("output"));
+        // Without a limit, the render has the natural size.
+        let limit = input.get("max_width").map(|w| {
+            let h = &input["max_height"];
+            (w.as_u64().unwrap() as u32, h.as_u64().unwrap() as u32)
+        });
+        let hash = ChromaHash::from_bytes(&bytes(&input["hash"]))
+            .unwrap_or_else(|_| panic!("{name}: from_bytes rejected a spec-vector hash"));
+        let result = match limit {
+            None => hash.decode_to(output),
+            Some((w, h)) => hash.decode_capped_to(w, h, output),
+        }
+        .unwrap_or_else(|_| panic!("{name}: refused an output gamut"));
+
+        let expected = &case["expected"];
+        assert_eq!(
+            Some(result.width as u64),
+            expected["width"].as_u64(),
+            "{name}: width"
+        );
+        assert_eq!(
+            Some(result.height as u64),
+            expected["height"].as_u64(),
+            "{name}: height"
+        );
+        assert_eq!(
+            result.rgba().to_vec(),
+            bytes(&expected["rgba"]),
+            "{name}: rgba mismatch"
+        );
+    }
+}
+
+#[wasm_bindgen_test]
+fn decode_rejects_a_gamut_that_is_only_a_source() {
+    let hash = ChromaHash::encode(4, 4, &[128; 64], Gamut::Srgb)
+        .unwrap_or_else(|_| panic!("a valid image must encode"));
+    for gamut in [Gamut::Bt2020, Gamut::ProPhotoRgb] {
+        assert!(hash.decode_to(gamut).is_err(), "{gamut:?}");
+        assert!(hash.decode_capped_to(8, 8, gamut).is_err(), "{gamut:?}");
     }
 }

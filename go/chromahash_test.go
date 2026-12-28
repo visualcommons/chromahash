@@ -328,6 +328,90 @@ func TestUnknownGamutPanics(t *testing.T) {
 	}
 }
 
+// BT.2020 and ProPhoto RGB are sources only. Rendering them as sRGB would hand
+// back pixels in a space the caller did not ask for.
+func TestSourceOnlyGamutPanicsOnDecode(t *testing.T) {
+	ch := Encode(4, 4, solidImage(4, 4, 128, 64, 32, 255), GamutSRGB)
+	for _, g := range []Gamut{GamutBT2020, GamutProPhotoRGB} {
+		for name, call := range map[string]func(){
+			"DecodeTo":       func() { ch.DecodeTo(g) },
+			"DecodeCappedTo": func() { ch.DecodeCappedTo(8, 8, g) },
+		} {
+			t.Run(fmt.Sprintf("%s/%d", name, g), func(t *testing.T) {
+				defer func() {
+					if r := recover(); r != "chromahash: not an output gamut" {
+						t.Errorf("recovered %v, want the output-gamut panic", r)
+					}
+				}()
+				call()
+			})
+		}
+	}
+}
+
+// ── integration-decode-to.json ───────────────────────────────────────────────
+
+type decodeToTestCase struct {
+	Name  string `json:"name"`
+	Input struct {
+		Hash   []int  `json:"hash"`
+		Output string `json:"output"`
+		// Absent when the render has the natural size.
+		MaxWidth  *int `json:"max_width"`
+		MaxHeight *int `json:"max_height"`
+	} `json:"input"`
+	Expected struct {
+		Width  int   `json:"width"`
+		Height int   `json:"height"`
+		RGBA   []int `json:"rgba"`
+	} `json:"expected"`
+}
+
+func TestIntegrationDecodeTo(t *testing.T) {
+	data, err := os.ReadFile("../spec/test-vectors/integration-decode-to.json")
+	if err != nil {
+		t.Fatalf("integration-decode-to.json not found: %v", err)
+	}
+	var cases []decodeToTestCase
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatalf("parse integration-decode-to.json: %v", err)
+	}
+	if len(cases) == 0 {
+		t.Fatal("no decode-to vectors found")
+	}
+	for _, tc := range cases {
+		t.Run(tc.Name, func(t *testing.T) {
+			hashBytes := make([]byte, len(tc.Input.Hash))
+			for i, v := range tc.Input.Hash {
+				hashBytes[i] = byte(v)
+			}
+			ch, err := FromBytes(hashBytes)
+			if err != nil {
+				t.Fatalf("FromBytes rejected a spec vector: %v", err)
+			}
+			output := gamutFromString(tc.Input.Output)
+			var w, h int
+			var rgba []byte
+			if tc.Input.MaxWidth == nil {
+				w, h, rgba = ch.DecodeTo(output)
+			} else {
+				w, h, rgba = ch.DecodeCappedTo(*tc.Input.MaxWidth, *tc.Input.MaxHeight, output)
+			}
+			if w != tc.Expected.Width || h != tc.Expected.Height {
+				t.Fatalf("size = %dx%d, want %dx%d", w, h, tc.Expected.Width, tc.Expected.Height)
+			}
+			if len(rgba) != len(tc.Expected.RGBA) {
+				t.Fatalf("len(rgba) = %d, want %d", len(rgba), len(tc.Expected.RGBA))
+			}
+			for i, want := range tc.Expected.RGBA {
+				if int(rgba[i]) != want {
+					t.Errorf("rgba[%d] = %d, want %d", i, rgba[i], want)
+				}
+			}
+		})
+	}
+}
+
 func TestFromBytesRoundtrip(t *testing.T) {
 	ch := Encode(4, 4, solidImage(4, 4, 128, 64, 32, 255), GamutSRGB)
 	got, err := FromBytes(ch.Hash)

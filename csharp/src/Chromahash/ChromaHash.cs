@@ -21,7 +21,7 @@ public sealed class ChromaHash : IEquatable<ChromaHash>
     /// </summary>
     public const byte DefaultTier = 1;
 
-    /// <summary>The highest valid tier code; codes 5..=7 are reserved.</summary>
+    /// <summary>The highest valid tier code; codes 3..=7 are reserved.</summary>
     public const byte MaxTier = 2;
 
     private readonly byte[] _hash;
@@ -85,12 +85,12 @@ public sealed class ChromaHash : IEquatable<ChromaHash>
 
     /// <summary>
     /// Decode a ChromaHash into an RGBA image in the given output gamut
-    /// (Srgb / DisplayP3 / AdobeRgb; others fall back to sRGB).
+    /// (Srgb, DisplayP3 or AdobeRgb; any other throws).
     /// Returns (width, height, rgba_pixels).
     /// </summary>
     public (uint Width, uint Height, byte[] Rgba) Decode(Gamut output = Gamut.Srgb)
     {
-        ThrowIfUndefined(output, nameof(output));
+        ThrowIfNotOutput(output, nameof(output));
         IntPtr handle = CreateHandle();
         try
         {
@@ -112,7 +112,7 @@ public sealed class ChromaHash : IEquatable<ChromaHash>
     public (uint Width, uint Height, byte[] Rgba) DecodeCapped(
         uint maxWidth, uint maxHeight, Gamut output = Gamut.Srgb)
     {
-        ThrowIfUndefined(output, nameof(output));
+        ThrowIfNotOutput(output, nameof(output));
         IntPtr handle = CreateHandle();
         try
         {
@@ -229,6 +229,20 @@ public sealed class ChromaHash : IEquatable<ChromaHash>
             throw new ArgumentOutOfRangeException(
                 paramName,
                 $"gamut {(int)gamut} is not a defined Gamut"
+            );
+    }
+
+    /// <summary>
+    /// BT.2020 and ProPhoto RGB are sources only. Rendering them as sRGB would
+    /// return pixels in a space the caller did not ask for.
+    /// </summary>
+    private static void ThrowIfNotOutput(Gamut gamut, string paramName)
+    {
+        ThrowIfUndefined(gamut, paramName);
+        if (gamut is Gamut.Bt2020 or Gamut.ProPhotoRgb)
+            throw new ArgumentOutOfRangeException(
+                paramName,
+                $"{gamut} is not an output gamut (use Srgb, DisplayP3 or AdobeRgb)"
             );
     }
 

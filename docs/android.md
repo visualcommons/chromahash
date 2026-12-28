@@ -38,7 +38,7 @@ like a soft blur.
 - **Smaller bitmaps:** `decodeCapped(maxW, maxH)`, whose arguments are `UInt`.
 - **One solid colour:** `averageColor()` reads only the header. Its `r`, `g`, `b`
   and `a` are `Int`.
-- **Wide-gamut screens:** `decodeTo(Gamut.DISPLAY_P3)`. Give the bitmap the
+- **Wide-gamut screens:** `decodeTo(OutputGamut.DISPLAY_P3)`. Give the bitmap the
   matching colour space.
 
 ## Errors

@@ -78,7 +78,7 @@ def run() -> None:
         i = case["input"]
         no_cap = 1 << 16
         return reference.Hash(i["hash"]).render(
-            i.get("max_width", no_cap), i.get("max_height", no_cap)
+            i.get("max_width", no_cap), i.get("max_height", no_cap), i.get("output", "sRGB")
         )
 
     def raster(case: dict) -> tuple[int, int, list[int]]:
@@ -99,3 +99,4 @@ def run() -> None:
     )
     _compare("integration-decode.json", rendered, raster)
     _compare("integration-decode-capped.json", rendered, raster)
+    _compare("integration-decode-to.json", rendered, raster)

@@ -1,5 +1,5 @@
 use super::*;
-use crate::ChromaHash;
+use crate::{ChromaHash, Gamut};
 
 fn assert_uniform(rgba: &[u8], px: [u8; 4]) {
     for (i, chunk) in rgba.chunks_exact(4).enumerate() {
@@ -34,11 +34,12 @@ fn hash(bytes: &[u8]) -> ChromaHash {
 #[test]
 fn gamma_tables_match_their_curves() {
     for (gamut, curve) in [
-        (Gamut::Srgb, crate::transfer::srgb_gamma as fn(f64) -> f64),
-        (Gamut::DisplayP3, crate::transfer::srgb_gamma),
-        (Gamut::AdobeRgb, crate::transfer::adobe_rgb_gamma),
-        (Gamut::Bt2020, crate::transfer::srgb_gamma),
-        (Gamut::ProPhotoRgb, crate::transfer::srgb_gamma),
+        (
+            OutputGamut::Srgb,
+            crate::transfer::srgb_gamma as fn(f64) -> f64,
+        ),
+        (OutputGamut::DisplayP3, crate::transfer::srgb_gamma),
+        (OutputGamut::AdobeRgb, crate::transfer::adobe_rgb_gamma),
     ] {
         let table = GammaTable::shared(gamut);
         for i in 0..4096 {
@@ -56,14 +57,11 @@ fn decode_output_gamut_changes_wide_gamut_color() {
     // two outputs must differ. The sRGB output must also equal plain decode.
     let rgba = [0u8, 200, 80, 255].repeat(16);
     let hash = ChromaHash::encode(4, 4, &rgba, Gamut::DisplayP3);
-    let (_, _, srgb) = hash.decode_to(Gamut::Srgb);
-    let (_, _, p3) = hash.decode_to(Gamut::DisplayP3);
+    let (_, _, srgb) = hash.decode_to(OutputGamut::Srgb);
+    let (_, _, p3) = hash.decode_to(OutputGamut::DisplayP3);
     let (_, _, default) = hash.decode();
     assert_eq!(srgb, default, "decode_to(Srgb) must equal decode()");
     assert_ne!(srgb, p3, "P3 output must differ from clipped sRGB output");
-    // Bt2020/ProPhoto are not display-output gamuts → fall back to sRGB.
-    let (_, _, bt) = hash.decode_to(Gamut::Bt2020);
-    assert_eq!(bt, srgb, "Bt2020 output falls back to sRGB");
 }
 
 #[test]
