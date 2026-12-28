@@ -174,7 +174,7 @@ fn from_bytes_validates_end_to_end() {
         .to_vec();
     assert!(ChromaHash::from_bytes(&bytes).is_ok());
 
-    for version in [FORMAT_VERSION + 1, 7] {
+    for version in [0, FORMAT_VERSION + 1, 7] {
         let mut bad_version = bytes.clone();
         bad_version[0] = (bad_version[0] & !0b111) | version;
         assert_eq!(
@@ -183,6 +183,13 @@ fn from_bytes_validates_end_to_end() {
             "version {version}"
         );
     }
+
+    // Tier 0 is the same in version 0, so its older hashes still decode, and
+    // to the same picture.
+    let new = ChromaHash::encode_with_quality(4, 4, &rgba, Gamut::Srgb, COMPACT_TIER);
+    let mut old = new.as_bytes().to_vec();
+    old[0] &= !0b111;
+    assert_eq!(ChromaHash::from_bytes(&old).unwrap().decode(), new.decode());
 
     // The first code that is still reserved. The codes are ordered by
     // quality, so `MAX_TIER + 1` is exactly that code.
@@ -232,8 +239,8 @@ fn panorama_encode_decode() {
     let rgba = horizontal_gradient(w, h);
     let hash = ChromaHash::encode(w, h, &rgba, Gamut::Srgb);
     assert_eq!(hash.as_bytes().len(), 32);
-    // Version 0, tier 1, opaque; aspect 4:1.
-    assert_eq!(hash.as_bytes()[..2], [8, 191]);
+    // Version 1, tier 1, opaque; aspect 4:1.
+    assert_eq!(hash.as_bytes()[..2], [9, 191]);
     let (dw, dh, pixels) = hash.decode();
     assert!(dw > dh, "panorama output should be wider than tall");
     assert_eq!(pixels.len(), (dw * dh * 4) as usize);
@@ -306,20 +313,20 @@ fn highfreq_roundtrip_golden() {
     }
     let hash = ChromaHash::encode(w, h, &rgba, Gamut::Srgb);
     #[rustfmt::skip]
-    let expected_hash = [8, 128, 79, 97, 48, 16, 134, 0, 0, 77, 96, 21, 145, 64, 230, 144, 5, 136, 84, 204, 24, 16, 40, 25, 213, 201, 182, 235, 180, 18, 197, 40];
+    let expected_hash = [9, 128, 79, 97, 48, 16, 134, 0, 0, 5, 202, 84, 209, 4, 65, 206, 200, 164, 76, 88, 25, 128, 40, 84, 168, 117, 181, 221, 84, 169, 200, 76];
     assert_eq!(hash.as_bytes(), &expected_hash);
 
     // The decode below is of a fixed hash, so the encoder cannot move it.
     #[rustfmt::skip]
-    let hash = ChromaHash::from_bytes(&[8, 128, 79, 97, 48, 16, 136, 0, 0, 77, 96, 21, 145, 64, 230, 140, 5, 136, 84, 204, 24, 16, 40, 33, 229, 201, 182, 235, 180, 18, 197, 40]).unwrap();
+    let hash = ChromaHash::from_bytes(&[9, 128, 79, 97, 48, 16, 136, 0, 0, 77, 96, 21, 145, 64, 230, 140, 5, 136, 84, 204, 24, 16, 40, 33, 229, 201, 182, 235, 180, 18, 197, 40]).unwrap();
 
     let (dw, dh, px) = hash.decode();
     assert_eq!((dw, dh), (32, 32));
     let p = |i: usize| &px[i * 4..i * 4 + 4];
-    assert_eq!(p(0), [78, 51, 0, 255]);
-    assert_eq!(p(17), [158, 124, 62, 255]);
-    assert_eq!(p(500), [153, 144, 158, 255]);
-    assert_eq!(p(1000), [143, 127, 159, 255]);
+    assert_eq!(p(0), [72, 42, 0, 255]);
+    assert_eq!(p(17), [158, 128, 88, 255]);
+    assert_eq!(p(500), [153, 149, 170, 255]);
+    assert_eq!(p(1000), [155, 154, 127, 255]);
 
     // Aggressive cap: coefficients with cx ≥ 4 or cy ≥ 4 must be dropped, not
     // kept — asserting the whole 4×4 pins the off-axis pixels where those
@@ -327,22 +334,22 @@ fn highfreq_roundtrip_golden() {
     let (cw, ch, cpx) = hash.decode_capped(4, 4);
     assert_eq!((cw, ch), (4, 4));
     let expected: [[u8; 4]; 16] = [
-        [121, 105, 0, 255],
-        [155, 132, 26, 255],
-        [147, 128, 105, 255],
-        [141, 137, 198, 255],
-        [153, 141, 126, 255],
-        [134, 126, 123, 255],
-        [147, 138, 153, 255],
-        [147, 137, 161, 255],
-        [147, 137, 142, 255],
-        [144, 134, 140, 255],
-        [143, 135, 149, 255],
-        [142, 131, 128, 255],
-        [128, 126, 163, 255],
-        [151, 134, 136, 255],
-        [144, 130, 141, 255],
-        [134, 130, 146, 255],
+        [125, 103, 0, 255],
+        [151, 138, 77, 255],
+        [151, 128, 107, 255],
+        [139, 141, 152, 255],
+        [142, 139, 100, 255],
+        [136, 126, 144, 255],
+        [146, 141, 157, 255],
+        [155, 131, 149, 255],
+        [139, 130, 178, 255],
+        [153, 125, 142, 255],
+        [151, 146, 144, 255],
+        [127, 130, 172, 255],
+        [145, 137, 140, 255],
+        [141, 135, 104, 255],
+        [135, 118, 120, 255],
+        [143, 132, 168, 255],
     ];
     for (i, e) in expected.iter().enumerate() {
         assert_eq!(&cpx[i * 4..i * 4 + 4], e, "capped pixel {i}");

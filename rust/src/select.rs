@@ -4,7 +4,7 @@
 mod tests;
 
 use crate::aspect::decode_output_size;
-use crate::constants::{SEL_ANISO_Q12, SEL_HV_Q12};
+use crate::constants::SEL_WEIGHTS_Q12;
 
 /// Fixed-point shift for the selection weight (spec §6.2). `aniso` and `hv`
 /// ride as Q12 integers and the direction term is evaluated in Q12; the weight
@@ -58,7 +58,8 @@ pub struct SelectionOrder {
 impl SelectionOrder {
     /// The first `need` frequencies under the format's weights.
     pub fn new(aspect_byte: u8, tier: u8, need: usize) -> Self {
-        Self::weighted(aspect_byte, tier, SEL_ANISO_Q12, SEL_HV_Q12, need)
+        let (aniso, hv) = SEL_WEIGHTS_Q12[tier as usize];
+        Self::weighted(aspect_byte, tier, aniso, hv, need)
     }
 
     /// The first `need` frequencies under the given Q12 weights.

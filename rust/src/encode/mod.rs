@@ -15,6 +15,7 @@ use crate::constants::{
 };
 use crate::dct::Transform;
 use crate::header::{Header, dc_values, unit_code, unit_value};
+use crate::math_utils::portable_exp;
 use crate::mulaw::MuLaw;
 use crate::select::SelectionOrder;
 use grid::Grid;
@@ -33,13 +34,26 @@ struct Field {
     max_scale: f64,
 }
 
+/// Fade a channel's finest detail, which is what looks false first (spec
+/// §10.4). `strength` applies in full at the channel's last frequency.
+fn fade(ac: &mut [f64], order: &[(usize, usize)], (w, h): (u32, u32), strength: f64) {
+    let squared = |(cx, cy): (usize, usize)| {
+        let (s, t) = (cx * h as usize, cy * w as usize);
+        (s * s + t * t) as f64
+    };
+    let last = squared(order[ac.len() - 1]);
+    for (v, &at) in ac.iter_mut().zip(order) {
+        *v *= portable_exp(-(strength * squared(at) / last));
+    }
+}
+
 /// The attempt that shows the picture best (spec §10.4).
 ///
 /// Each attempt is decoded the way a viewer would see it. Wherever it shows a
 /// colour that is nowhere near in the picture, what would remove that colour is
 /// added to the next attempt's coefficients.
 ///
-/// Opacity is not tapered, and all of its error is added. It ends hard at 0
+/// Opacity is not faded, and all of its error is added. It ends hard at 0
 /// and 1, so overshooting costs nothing and gives a sharper outline.
 fn search(
     grid: &Grid,
@@ -50,12 +64,6 @@ fn search(
 ) -> Vec<Coded> {
     let target = seen(grid.channels.clone());
     let limits = Limits::new(&target, grid);
-    for ac in &mut wanted[..OPACITY] {
-        let count = ac.len() as f64;
-        for (j, v) in ac.iter_mut().enumerate() {
-            *v *= 1.0 - TAPER * (j + 1) as f64 / count;
-        }
-    }
 
     let mut attempts = Vec::with_capacity(CORRECTIONS + 1);
     for _ in 0..=CORRECTIONS {
@@ -146,12 +154,16 @@ pub fn encode(w: u32, h: u32, rgba: &[u8], gamut: Gamut, tier: u8) -> Box<[u8]> 
     let need = fields.iter().map(|f| f.count).max().unwrap_or(0);
     let order = SelectionOrder::new(aspect, tier, need);
     let dct = Transform::new(grid.w, grid.h, order.take(need));
-    let (means, wanted): (Vec<f64>, Vec<Vec<f64>>) = grid
+    let (means, mut wanted): (Vec<f64>, Vec<Vec<f64>>) = grid
         .channels
         .iter()
         .zip(&fields)
         .map(|(plane, f)| dct.forward(plane, f.count))
         .unzip();
+    for ac in &mut wanted[..OPACITY] {
+        let kept = order.take(ac.len());
+        fade(ac, kept, (natural_w, natural_h), TAPER[tier as usize]);
+    }
 
     let dc = dc::choose([means[0], means[1], means[2]]);
     let mut dc_seen = dc_values(dc).to_vec();

@@ -7,9 +7,9 @@ mod tests;
 pub use color::Gamut;
 pub(crate) use color::{M2, M2_INV};
 
-/// Wire-format generation, stored in the `version` field of byte 0. A decoder
-/// rejects any other value.
-pub const FORMAT_VERSION: u8 = 0;
+/// Wire-format generation, stored in the `version` field of byte 0. See
+/// [`is_readable`] for what a decoder accepts.
+pub const FORMAT_VERSION: u8 = 1;
 
 /// Width of the byte-0 `version` field (bits 0..3).
 pub const VERSION_BITS: u32 = 3;
@@ -89,13 +89,19 @@ pub const CORRECTIONS: usize = 8;
 pub const REACH: usize = 8;
 /// How much worse false detail is than an error of the same size.
 pub const FALSE_DETAIL_WEIGHT: f64 = 64.0;
-/// How much of a channel's last coefficient is taken away at the start.
-pub const TAPER: f64 = 0.1;
+/// How strongly each tier fades its finest detail at the start. A channel's
+/// last coefficient is multiplied by `exp(-TAPER)`.
+pub const TAPER: [f64; 3] = [0.1, 0.1, 0.75];
 
-/// Selection-order weights in Q12 (spec §6.2): 1.2 against diagonals, and 0.15
-/// against `cx`, which puts top-to-bottom changes before left-to-right ones.
-pub const SEL_ANISO_Q12: i64 = 4915;
-pub const SEL_HV_Q12: i64 = 614;
+/// Each tier's selection-order weights in Q12 (spec §6.2), against diagonals
+/// and against `cx`. Tier 0 uses 1.2 and 0.15; the others favour no direction.
+pub const SEL_WEIGHTS_Q12: [(i64, i64); 3] = [(4915, 614), (0, 0), (0, 0)];
+
+/// Whether this build decodes a version and tier code (spec §2.6). Version 1
+/// changed only what tiers 1 and 2 mean, so version 0 still holds at tier 0.
+pub fn is_readable(version: u8, tier: u8) -> bool {
+    version == FORMAT_VERSION || (version, tier) == (0, COMPACT_TIER)
+}
 
 /// How many AC codes a channel has, and how many bits each takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

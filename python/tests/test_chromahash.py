@@ -233,7 +233,7 @@ def test_tier_constants_come_from_the_core():
     ordering the format guarantees, and the byte length each code selects.
     """
     assert COMPACT_TIER < DEFAULT_TIER < MAX_TIER
-    assert FORMAT_VERSION == 0
+    assert FORMAT_VERSION == 1
 
     rgba = solid_image(4, 4, 128, 128, 128, 255)
     assert (

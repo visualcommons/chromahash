@@ -354,9 +354,7 @@ def choose_detail(planes: list, w: int, h: int, order: list, fields: list, means
     def correction(value: float, near: tuple[float, float]) -> float:
         return clamp(value, *near) - value
 
-    wanted = [
-        [v * (1.0 - c.TAPER * (j + 1) / len(ac)) for j, v in enumerate(ac)] for ac in wanted[:3]
-    ] + [list(ac) for ac in wanted[3:]]
+    wanted = [list(ac) for ac in wanted]
     best = None
     for _ in range(c.CORRECTIONS + 1):
         coded = [fit(ac, *field) for ac, field in zip(wanted, fields)]
@@ -415,6 +413,12 @@ def encode(w: int, h: int, rgba: Sequence[int], gamut: str, tier: int) -> list[i
         forward(plane, gw, gh, order[: field.count], cos_x, cos_y)
         for plane, (field, *_) in zip(planes, fields)
     ))
+
+    # Fade the finest detail of L, a and b (10.4)
+    squared = [float((cx * natural[1]) ** 2 + (cy * natural[0]) ** 2) for cx, cy in order]
+    for ac in wanted[:3]:
+        last = squared[len(ac) - 1]
+        ac[:] = [v * exp(-(c.TAPER[tier] * p / last)) for v, p in zip(ac, squared)]
 
     mean_codes = choose_mean(means[:3])
     opacity = [unit_code(v, 5) for v in means[3:]]

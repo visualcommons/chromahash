@@ -46,7 +46,7 @@ pub fn expected_validation(bytes: &[u8]) -> Result<(), ChromaHashError> {
         return Err(ChromaHashError::TooShort);
     }
     let b0 = bytes[0];
-    if version(b0) != FORMAT_VERSION {
+    if version(b0) != FORMAT_VERSION && (version(b0), tier(b0)) != (0, 0) {
         return Err(ChromaHashError::UnsupportedVersion);
     }
     if tier(b0) > MAX_TIER {

@@ -1,6 +1,6 @@
 # ChromaHash format specification
 
-**Status:** draft for release 0.8.0. `version` field: `0`.
+**Status:** draft for release 0.8.0. `version` field: `1`.
 
 A ChromaHash is a 21 to 108 byte string that decodes to a small, soft preview of
 an image, for display while the real image loads. It stores the image's mean

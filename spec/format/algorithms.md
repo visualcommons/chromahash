@@ -100,13 +100,18 @@ L,  a,  b,  a * d + b * d,  a * d - b * d,  opacity          d = sqrt(1/2)
 chroma values only the one with the largest correction counts, the first on a
 tie. Its correction, times its two factors, applies to a and b.
 
-**Opacity** is not tapered, and all of its remaining error is corrected, not just
+**The start** fades each channel's finest detail, which is what looks false
+first. `p` is the squared frequency of §6.2, `(cx * H)^2 + (cy * W)^2`, `last`
+is that of the channel's last coefficient, and `fade` is 0.1 at tiers 0 and 1 and
+0.75 at tier 2.
+
+**Opacity** is not faded, and all of its remaining error is corrected, not just
 what is outside the limits. It is clamped at 0 and 1, so amplitudes larger than
 the picture's own show a sharper outline.
 
 ```
 wanted = the coefficients of step 3
-wanted[j] *= 1 - 0.1 * (j + 1) / count               for L, a and b, j from 0
+wanted[j] *= exp(-(fade * p[j] / last))              for L, a and b
 
 repeat 9 times:
     codes = scale and coefficient codes for wanted   (§7.2, §7.3)

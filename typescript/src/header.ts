@@ -7,7 +7,7 @@
  */
 
 /** Wire-format generation this module implements. */
-export const FORMAT_VERSION = 0;
+export const FORMAT_VERSION = 1;
 const VERSION_BITS = 3;
 const TIER_BITS = 3;
 const ALPHA_FLAG_BIT = 6;
@@ -137,6 +137,14 @@ export function readHeader(hash: Uint8Array): Header {
   return { l, a, b, alpha, rest };
 }
 
+/**
+ * Whether a version and tier code are decodable (spec §2.6). Version 1 changed
+ * only what tiers 1 and 2 mean, so version 0 still holds at tier 0.
+ */
+function isReadable(version: number, tier: number): boolean {
+  return version === FORMAT_VERSION || (version === 0 && tier === COMPACT_TIER);
+}
+
 /** Format version from byte 0 (bits 0..3). */
 export function readVersion(hash: Uint8Array): number {
   return (hash[0] ?? 0) & ((1 << VERSION_BITS) - 1);
@@ -178,12 +186,12 @@ export function assertHash(hash: Uint8Array): void {
     );
   }
   const version = readVersion(hash);
-  if (version !== FORMAT_VERSION) {
+  const tier = readTier(hash);
+  if (!isReadable(version, tier)) {
     throw new Error(
-      `unsupported ChromaHash wire-format generation ${version} (this build implements ${FORMAT_VERSION})`,
+      `unsupported ChromaHash wire-format generation ${version} at tier ${tier} (this build implements ${FORMAT_VERSION})`,
     );
   }
-  const tier = readTier(hash);
   if (tier > MAX_TIER) {
     throw new Error(
       `invalid ChromaHash tier code ${tier} (valid: 0..=${MAX_TIER})`,
@@ -201,11 +209,11 @@ export function assertHash(hash: Uint8Array): void {
 }
 
 /**
- * Whether this hash's format version is the one this module implements.
+ * Whether this module decodes this hash's format version at its tier.
  *
  * {@link assertHash} checks this too; this is for callers who want to know
  * without an exception.
  */
 export function isVersionSupported(hash: Uint8Array): boolean {
-  return hash.length >= 2 && readVersion(hash) === FORMAT_VERSION;
+  return hash.length >= 2 && isReadable(readVersion(hash), readTier(hash));
 }

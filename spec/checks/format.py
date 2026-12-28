@@ -77,9 +77,9 @@ def selection_order() -> None:
         return selection.select_coefficients(aspect_byte, tier, k)
 
     check(first(128, 4) == [(0, 1), (1, 0), (0, 2), (1, 1)],
-          "a square starts (0,1) (1,0) (0,2) (1,1)")
-    check(all(first(128, 26) == first(128, 26, t) for t in TIERS),
-          "the same frequencies come first at every tier")
+          "at tier 0 a square starts (0,1) (1,0) (0,2) (1,1)")
+    check(all(first(128, 4, t) == [(0, 1), (1, 0), (1, 1), (0, 2)] for t in TIERS if t),
+          "above tier 0 a square starts (0,1) (1,0) (1,1) (0,2)")
     check(all(cy < 2 for _, cy in first(255, 26)),
           "a 16:1 image never selects a frequency its two rows cannot show")
     portrait = sorted((cy, cx) for cx, cy in first(64, 28))

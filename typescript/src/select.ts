@@ -3,7 +3,7 @@
  * (`rust/src/aspect.rs`, `select.rs`).
  */
 
-import { BASE_LONG_EDGE, renderLevel } from "./header.ts";
+import { BASE_LONG_EDGE, COMPACT_TIER, renderLevel } from "./header.ts";
 import { portablePow, roundHalfAwayFromZero } from "./math.ts";
 
 /** Decode aspect ratio from byte. Per spec §8.1. */
@@ -38,24 +38,27 @@ export type Frequency = readonly [cx: number, cy: number];
 
 const SEL_Q = 12;
 const SEL_ONE = 1 << SEL_Q;
-/** Weights in Q12: 1.2 against diagonals, and 0.15 against `cx`. */
-const SEL_ANISO_Q12 = 4915;
-const SEL_HV_Q12 = 614;
+/**
+ * Weights in Q12 against diagonals and against `cx`. Tier 0 uses 1.2 and 0.15;
+ * the others favour no direction.
+ */
+const COMPACT_WEIGHTS = [4915, 614] as const;
+const NO_WEIGHTS = [0, 0] as const;
 
 /**
  * The integer sort key of one frequency (spec §6.2). Every step stays under
  * 2^53, so a `number` holds it exactly.
  */
-function selectionKey(px: number, py: number): number {
+function selectionKey(px: number, py: number, tier: number): number {
+  const [aniso, hv] = tier === COMPACT_TIER ? COMPACT_WEIGHTS : NO_WEIGHTS;
   const s = px * px;
   const t = py * py;
   const p = s + t;
   // Truncate toward zero, as the reference's integer division does.
   const x = Math.trunc(((s - t) * SEL_ONE) / p);
   const u =
-    (SEL_ONE + SEL_ANISO_Q12) * SEL_ONE -
-    Math.floor((SEL_ANISO_Q12 * x * x) / SEL_ONE);
-  const v = SEL_ONE * SEL_ONE + SEL_HV_Q12 * x;
+    (SEL_ONE + aniso) * SEL_ONE - Math.floor((aniso * x * x) / SEL_ONE);
+  const v = SEL_ONE * SEL_ONE + hv * x;
   return p * Math.floor((u * v) / 2 ** 32);
 }
 
@@ -73,7 +76,7 @@ export function selectionOrder(
   for (let cy = 0; cy < h; cy++) {
     for (let cx = 0; cx < w; cx++) {
       if (cx === 0 && cy === 0) continue;
-      entries.push([selectionKey(cx * h, cy * w), cx, cy]);
+      entries.push([selectionKey(cx * h, cy * w, tier), cx, cy]);
     }
   }
   entries.sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);

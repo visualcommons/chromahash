@@ -36,10 +36,19 @@ def _literals(pattern: re.Pattern, text: str) -> dict:
     return out
 
 
+# Constants with one value per tier.
+PER_TIER = {"TAPER", "SEL_WEIGHTS_Q12"}
+
+
 def _layout_pairs(text: str) -> list[tuple[int, int]]:
     table = LAYOUT_TABLE.search(text)
     pairs = re.findall(r"[(\[](\d+), (\d+)[)\]]", table.group(1)) if table else []
     return [(int(count), int(bits)) for count, bits in pairs]
+
+
+def _plain(value):
+    """Lists for tuples, which the sources write either way."""
+    return [_plain(v) for v in value] if isinstance(value, (list, tuple)) else value
 
 
 def _spec_constants() -> dict:
@@ -48,7 +57,7 @@ def _spec_constants() -> dict:
         for name, value in vars(constants).items()
         if name.isupper()
         and name not in DERIVED
-        and (isinstance(value, (int, float)) or name.startswith(("M1_", "M2")))
+        and (isinstance(value, (int, float)) or name.startswith(("M1_", "M2")) or name in PER_TIER)
     }
 
 
@@ -66,7 +75,7 @@ def run() -> None:
             continue
         text = "\n".join((REPO / f).read_text(encoding="utf-8") for f in files)
         found = {k: v for k, v in _literals(pattern, text).items() if k not in DERIVED}
-        wrong = {n: v for n, v in found.items() if n in spec and v != spec[n]}
+        wrong = {n: v for n, v in found.items() if n in spec and _plain(v) != _plain(spec[n])}
         check(not wrong, f"{language}: {len(found)} constants agree"
               + (f", except {wrong}" if wrong else ""))
         unknown = sorted(found.keys() - spec.keys())

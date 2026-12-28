@@ -190,7 +190,8 @@ fn every_error_variant_has_its_own_message() {
 // in this order, the first failing check deciding the error:
 //
 //   1. `TooShort`           — fewer than `ceil(PREFIX_BITS / 8)` = 7 bytes;
-//   2. `UnsupportedVersion` — byte 0 bits 0..3 ≠ `FORMAT_VERSION`;
+//   2. `UnsupportedVersion` — byte 0 bits 0..3 ≠ `FORMAT_VERSION`,
+//      except 0 at tier 0;
 //   3. `InvalidTier`        — byte 0 bits 3..6 > `MAX_TIER`;
 //   4. `ReservedBitSet`     — byte 0 bit 7 set;
 //   5. `LengthMismatch`     — length ≠ the (tier, bit-6 alpha flag) table;
@@ -228,7 +229,7 @@ fn classify(bytes: &[u8]) -> Result<(), ChromaHashError> {
     }
     let b0 = bytes[0];
     let tier = (b0 >> 3) & 0b111;
-    if b0 & 0b111 != FORMAT_VERSION {
+    if b0 & 0b111 != FORMAT_VERSION && b0 & 0b11_1111 != 0 {
         Err(ChromaHashError::UnsupportedVersion)
     } else if tier > MAX_TIER {
         Err(ChromaHashError::InvalidTier)
@@ -359,20 +360,21 @@ fn every_header_byte_at_every_length_is_classified() {
     // The counts are the format's own arithmetic, so a classifier that drifted
     // from the spec order, not just one that never reached a branch, fails here.
     // Lengths 0..7 are TooShort whatever byte 0 is (7 of them, × 256 headers);
-    // the 103 lengths from 7 up split by header: 224 wrong versions, 20 of the
-    // remaining 32 name a reserved tier, 6 of the 12 left set the reserved bit,
-    // and each of the last 6 headers (3 tiers × 2 alpha flags) is valid at
-    // exactly one length.
+    // the 103 lengths from 7 up split by header: 220 wrong versions (all but
+    // version 1, and version 0 at tier 0). Of the other 36, 20 name a reserved
+    // tier, 8 of the 16 left set the reserved bit, and each of the last 8
+    // headers (4 version and tier pairs × 2 alpha flags) is valid at exactly
+    // one length.
     let tail = LEN_LIMIT + 1 - MIN_LEN;
     assert_eq!(
         reached,
         [
             256 * MIN_LEN,
-            224 * tail,
+            220 * tail,
             20 * tail,
-            6 * tail,
-            6 * (tail - 1),
-            6
+            8 * tail,
+            8 * (tail - 1),
+            8
         ]
     );
 }
@@ -420,6 +422,7 @@ proptest! {
         seed in any::<u64>(),
         aspect in any::<u8>(),
     ) {
+        prop_assume!((version, tier) != (0, COMPACT_TIER));
         let bytes = seeded_bytes(len, seed, header_byte(version, tier, alpha, reserved), aspect);
         assert_validates_as(&bytes, Err(ChromaHashError::UnsupportedVersion))?;
     }

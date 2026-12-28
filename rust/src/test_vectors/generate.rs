@@ -461,11 +461,17 @@ fn validate() -> Vec<String> {
         ("valid_compact_alpha", at(&clear, COMPACT_TIER)),
         ("valid_top", at(&gray, MAX_TIER)),
         ("valid_top_alpha", at(&clear, MAX_TIER)),
+        ("valid_compact_version_0", {
+            let mut bytes = at(&gray, COMPACT_TIER);
+            bytes[0] &= !7;
+            bytes
+        }),
         ("empty", Vec::new()),
         ("tiny", base[..3].to_vec()),
         ("truncated_by_one", base[..base.len() - 1].to_vec()),
         ("one_byte_too_long", too_long),
-        ("version_1", with_byte_0(|b| b | 1)),
+        ("version_0", with_byte_0(|b| b & !7)),
+        ("version_2", with_byte_0(|b| b & !7 | 2)),
         ("version_7", with_byte_0(|b| b | 7)),
         (
             "first_reserved_tier",
