@@ -29,6 +29,12 @@ impl MuLaw {
         Self { values }
     }
 
+    /// A grid with the given levels, for tests that need exact arithmetic.
+    #[cfg(test)]
+    pub fn from_values(values: Vec<f64>) -> Self {
+        Self { values }
+    }
+
     /// The highest code an encoder writes.
     pub fn max_code(&self) -> u32 {
         self.values.len() as u32 - 2
@@ -43,10 +49,11 @@ impl MuLaw {
     /// the lower code.
     pub fn nearest(&self, value: f64, scale: f64) -> u32 {
         let codes = &self.values[..=self.max_code() as usize];
-        let above = codes.partition_point(|v| v * scale < value);
-        if above == 0 {
-            return 0;
-        }
+        let above = match codes.binary_search_by(|v| (v * scale).total_cmp(&value)) {
+            Ok(exact) => return exact as u32,
+            Err(0) => return 0,
+            Err(above) => above,
+        };
         let below = above - 1;
         match codes.get(above) {
             Some(v) if v * scale - value < value - codes[below] * scale => above as u32,

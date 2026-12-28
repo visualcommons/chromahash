@@ -427,3 +427,22 @@ fn flat_areas_beside_an_edge_stay_flat() {
         assert!(got.is_none_or(|v| v >= darkest), "tier {tier}: {got:?}");
     }
 }
+
+/// Scales 1 and 2 both miss 1.5 by a half, so the lower one is written.
+#[test]
+fn a_tie_between_scales_keeps_the_lower_one() {
+    let law = MuLaw::from_values(vec![-1.0, 0.0, 1.0, 1.0]);
+    let coded = quantize::fit(&[1.5], &law, 2, 3.0);
+    assert_eq!(
+        (coded.scale, coded.codes, coded.ac),
+        (1, vec![2], vec![1.0])
+    );
+}
+
+/// Only a channel below the noise threshold is written as flat.
+#[test]
+fn a_channel_at_the_noise_threshold_is_not_flat() {
+    let law = MuLaw::new(4, 5.0);
+    assert_eq!(quantize::fit(&[0.9e-10], &law, 5, 0.5).scale, 0);
+    assert_eq!(quantize::fit(&[1e-10], &law, 5, 0.5).scale, 1);
+}

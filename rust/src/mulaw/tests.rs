@@ -52,3 +52,13 @@ fn a_tie_keeps_the_lower_code() {
     let halves = [0, 2].map(|code| law.dequantize(code) / 2.0);
     assert_eq!(halves.map(|v| law.nearest(v, 1.0)), [0, 1]);
 }
+
+/// Halfway between two levels, the lower code is written. Real levels never
+/// give an exact tie, so these are round numbers.
+#[test]
+fn a_tie_between_levels_keeps_the_lower_code() {
+    let law = MuLaw::from_values(vec![-1.0, 0.0, 1.0, 1.0]);
+    assert_eq!(law.nearest(1.0, 2.0), 1);
+    assert_eq!(law.nearest(-1.0, 2.0), 0);
+    assert_eq!(law.nearest(1.25, 2.0), 2);
+}
