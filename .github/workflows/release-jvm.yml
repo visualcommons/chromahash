@@ -47,7 +47,7 @@ jobs:
           - { runner: windows-latest, target: x86_64-pc-windows-msvc,    jna: win32-x86-64,   lib: chromahash_uniffi.dll,      zig: false }
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -56,6 +56,7 @@ jobs:
 
       - name: Install zig + cargo-zigbuild (Linux cross)
         if: matrix.zig
+        # Still on Node 20 at its newest release, v2.2.1. GitHub runs it on Node 24.
         uses: mlugg/setup-zig@v2
 
       - name: Install cargo-zigbuild
@@ -74,7 +75,7 @@ jobs:
           mkdir -p "staging/${{ matrix.jna }}"
           cp "bindings/uniffi/target/${{ matrix.target }}/release/${{ matrix.lib }}" "staging/${{ matrix.jna }}/"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: jvm-native-${{ matrix.jna }}
           path: staging
@@ -87,10 +88,10 @@ jobs:
       contents: read
       packages: write # publish to GitHub Packages
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Merge every platform's artifact into one JNA-layout tree: natives/<os>-<arch>/<lib>.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: jvm-native-*
           merge-multiple: true
@@ -106,7 +107,7 @@ jobs:
           echo "All 5 platform cdylibs staged."
 
       # mise provides java + gradle (toolchain-from-mise policy, same as release-android).
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@v5
         with:
           install: true
 

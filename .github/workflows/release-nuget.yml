@@ -41,7 +41,7 @@ jobs:
           - { runner: windows-latest, target: x86_64-pc-windows-msvc,    rid: win-x64,     lib: chromahash_c.dll,      zig: false }
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -50,6 +50,7 @@ jobs:
 
       - name: Install zig (Linux cross)
         if: matrix.zig
+        # Still on Node 20 at its newest release, v2.2.1. GitHub runs it on Node 24.
         uses: mlugg/setup-zig@v2
 
       - name: Install cargo-zigbuild
@@ -68,7 +69,7 @@ jobs:
           mkdir -p "runtimes/${{ matrix.rid }}/native"
           cp "bindings/c/target/${{ matrix.target }}/release/${{ matrix.lib }}" "runtimes/${{ matrix.rid }}/native/"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nuget-native-${{ matrix.rid }}
           path: runtimes
@@ -81,10 +82,10 @@ jobs:
       contents: read
       id-token: write # OIDC token for NuGet trusted publishing
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Merge every RID's artifact into runtimes/<rid>/native.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: nuget-native-*
           merge-multiple: true
@@ -98,7 +99,7 @@ jobs:
             test -f "runtimes/$f" || { echo "Missing native lib: runtimes/$f" >&2; exit 1; }
           done
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "9.x"
 
