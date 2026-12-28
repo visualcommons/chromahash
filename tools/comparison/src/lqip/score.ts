@@ -9,6 +9,7 @@
  *                           --split tune[,tune2][,sealed4]
  *                                   [,everyday][,everyday-sealed]
  *                           --shard I/N --out FILE [--max-images N]
+ *                           [--bare]   codecs without their headers
  */
 
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -17,6 +18,7 @@ import sharp from "sharp";
 import { decodeViaRust, encodeViaRust } from "../adapters/chromahash.ts";
 import { ensurePins, pinPath, pins } from "../corpus.ts";
 import { loadImage } from "../image-loader.ts";
+import { type BareCodec, encodeJpeg, packJpeg, packWebp } from "./bare.ts";
 import { localFile, sealedImages } from "./draw.ts";
 import { everydayFile, everydayImages } from "./everyday.ts";
 import {
@@ -34,7 +36,14 @@ export const BLUR_EDGES = [16, 32, 64] as const;
 const CODEC_EDGES = [8, 12, 16, 24, 32, 48, 64, 96, 128] as const;
 
 const CODECS = ["webp", "avif", "jpeg"] as const;
-type Codec = (typeof CODECS)[number];
+const BARE_CODECS = ["bare webp", "bare jpeg"] as const;
+type Codec = (typeof CODECS)[number] | BareCodec;
+
+/** A file a codec made, and how many bytes of it must be stored. */
+interface Encoded {
+  file: Buffer;
+  bytes: number;
+}
 
 export const ARMS = [
   { name: "tier 0", tier: 0 },
@@ -103,7 +112,7 @@ export function thumbnails(reference: Raster): Map<number, Raster> {
 
 /** Every file one codec makes of a picture, encoded and scored once each. */
 export class CodecFiles {
-  private readonly files = new Map<string, Promise<Buffer>>();
+  private readonly files = new Map<string, Promise<Encoded>>();
   private readonly scored = new Map<string, Promise<Candidate>>();
 
   constructor(
@@ -112,21 +121,31 @@ export class CodecFiles {
     private readonly thumbs: Map<number, Raster>,
   ) {}
 
-  private encode(edge: number, quality: number): Promise<Buffer> {
+  private async run(edge: number, quality: number): Promise<Encoded> {
+    const t = this.thumbs.get(edge) as Raster;
+    if (this.codec === "bare jpeg") {
+      const file = await encodeJpeg(t, quality);
+      const packed = packJpeg(file, t.width, t.height, quality);
+      return { file, bytes: packed.length };
+    }
+    const image = sharp(t.rgba, {
+      raw: { width: t.width, height: t.height, channels: 4 },
+    }).removeAlpha();
+    const file = await (this.codec === "avif"
+      ? image.avif({ quality })
+      : this.codec === "jpeg"
+        ? image.jpeg({ quality, mozjpeg: true })
+        : image.webp({ quality, effort: 6 })
+    ).toBuffer();
+    if (this.codec !== "bare webp") return { file, bytes: file.length };
+    return { file, bytes: packWebp(file)?.length ?? Number.POSITIVE_INFINITY };
+  }
+
+  private encode(edge: number, quality: number): Promise<Encoded> {
     const key = `${edge}:${quality}`;
     let file = this.files.get(key);
     if (!file) {
-      const t = this.thumbs.get(edge) as Raster;
-      const image = sharp(t.rgba, {
-        raw: { width: t.width, height: t.height, channels: 4 },
-      }).removeAlpha();
-      file = (
-        this.codec === "webp"
-          ? image.webp({ quality, effort: 6 })
-          : this.codec === "avif"
-            ? image.avif({ quality })
-            : image.jpeg({ quality, mozjpeg: true })
-      ).toBuffer();
+      file = this.run(edge, quality);
       this.files.set(key, file);
     }
     return file;
@@ -136,12 +155,12 @@ export class CodecFiles {
     edge: number,
     budget: number,
   ): Promise<number | null> {
-    if ((await this.encode(edge, 1)).length > budget) return null;
+    if ((await this.encode(edge, 1)).bytes > budget) return null;
     let lo = 1;
     let hi = 101;
     while (hi - lo > 1) {
       const mid = (lo + hi) >> 1;
-      if ((await this.encode(edge, mid)).length <= budget) lo = mid;
+      if ((await this.encode(edge, mid)).bytes <= budget) lo = mid;
       else hi = mid;
     }
     return lo;
@@ -151,7 +170,7 @@ export class CodecFiles {
     const key = `${edge}:${quality}`;
     let result = this.scored.get(key);
     if (!result) {
-      result = this.encode(edge, quality).then(async (file) => {
+      result = this.encode(edge, quality).then(async ({ file, bytes }) => {
         const { data, info } = await sharp(file)
           .ensureAlpha()
           .raw()
@@ -166,7 +185,7 @@ export class CodecFiles {
           this.reference,
           display(decoded, width, height),
         );
-        return { decoded, bytes: file.length, blurred };
+        return { decoded, bytes, blurred };
       });
       this.scored.set(key, result);
     }
@@ -197,6 +216,7 @@ export class CodecFiles {
 export async function scoreImage(
   image: string,
   reference: Raster,
+  codecs: readonly Codec[] = CODECS,
 ): Promise<ImageScores> {
   const scores: ImageScores["scores"] = {};
   for (const arm of ARMS) {
@@ -204,7 +224,7 @@ export async function scoreImage(
   }
   const thumbs = thumbnails(reference);
   const fixedSize: ImageScores["fixedSize"] = {};
-  for (const codec of CODECS) {
+  for (const codec of codecs) {
     const files = new CodecFiles(reference, codec, thumbs);
     for (const arm of ARMS) {
       const budget = scores[arm.name]?.bytes ?? 0;
@@ -274,6 +294,7 @@ async function main(): Promise<void> {
       shard: { type: "string", default: "0/1" },
       out: { type: "string" },
       "max-images": { type: "string" },
+      bare: { type: "boolean", default: false },
     },
   });
   if (!values.out) throw new Error("--out is required");
@@ -310,11 +331,15 @@ async function main(): Promise<void> {
       .raw()
       .toBuffer();
     results.push(
-      await scoreImage(name, {
-        rgba: new Uint8Array(flat),
-        width: image.referenceWidth,
-        height: image.referenceHeight,
-      }),
+      await scoreImage(
+        name,
+        {
+          rgba: new Uint8Array(flat),
+          width: image.referenceWidth,
+          height: image.referenceHeight,
+        },
+        values.bare ? BARE_CODECS : CODECS,
+      ),
     );
     console.error(`${name} ${((Date.now() - started) / 1000).toFixed(1)} s`);
     // Renamed into place, so a kill mid-write cannot leave half a file.
