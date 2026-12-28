@@ -4,7 +4,7 @@ import "../Corpora.pkl"
 
 question = "Is every placeholder acceptable for the pictures ordinary people keep?"
 
-status = "frozen"
+status = "decided"
 
 arms {
   new { name = "tier 0"; tier = 0 }
@@ -82,3 +82,42 @@ criteria {
 statistics {}
 
 command = "mise run experiment everyday"
+
+results {
+  new {
+    path = "sealed.json"
+    file = read("sealed.json")
+    sha256 = "740e7e93140d815961db311610a41e5b38158594775cd265ecc51c6f9ad130c2"
+  }
+  new {
+    path = "codecs-photo.json"
+    file = read("codecs-photo.json")
+    sha256 = "4eb1a2eafc7e0a6c90d0cc1a25306e821606ac89746fef4de1a769d75e0ce6d6"
+  }
+  new {
+    path = "codecs-graphic.json"
+    file = read("codecs-graphic.json")
+    sha256 = "217eb09cbb09a517f568d35b54e96112aa3803094cc7419a05b01ddf454fb5d4"
+  }
+}
+
+verdicts {
+  ["tier 0"] {
+    passed = true
+    because =
+      "No failure in 160 pictures: worst tint 3.0, ripple 2.0, overall 2.9. Main shapes lost in 18."
+  }
+  ["tier 1"] {
+    passed = true
+    because =
+      "No failure in 160 pictures: worst tint 4.5, ripple 1.9, overall 2.6. Main shapes lost in 6."
+  }
+  ["tier 2"] {
+    passed = true
+    because =
+      "No failure in 160 pictures: worst tint 3.1, ripple 1.5, overall 2.8. Main shapes lost in none."
+  }
+}
+
+conclusion =
+  "Every tier is acceptable: no invented colour, ripples or wrong overall colour in any picture, and none is nearly blank. At 108 bytes tier 2 is closer in colour than WebP on photographs at 16, 32 and 64 px, and level with it on graphics, where no interval excludes zero. It has less false structure than WebP on both."

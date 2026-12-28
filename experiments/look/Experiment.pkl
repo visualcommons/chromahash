@@ -108,4 +108,4 @@ verdicts {
 }
 
 conclusion =
-  "Tiers 1 and 2 drop the preference for horizontal and vertical detail, tier 2 is also softened, and tier 0 stays as it was. One person judged, on tuning pictures, with prototypes of the encoder. The subject was recognisable in 11 of 39 pictures at tier 2, whichever version was shown, so tier 2 is a finer blur and not a thumbnail."
+  "Tiers 1 and 2 drop the preference for horizontal and vertical detail, tier 2 is also softened, and tier 0 keeps its order. One person judged, on tuning pictures, with prototypes of the encoder. The subject was recognisable in 11 of 39 pictures at tier 2, whichever version was shown, so tier 2 is a finer blur and not a thumbnail."

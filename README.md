@@ -33,9 +33,15 @@ of an image, to show while the real one loads.
 
 | Tier | Bytes | Preview, long edge | Use it when |
 |---|---|---|---|
-| 0, compact | 21 | 32 px | Every byte counts |
-| 1, default | 32 | 32 px | Almost always |
-| 2, highest | 108 (103 with transparency) | 64 px | You want a finer blur, closer in colour and layout |
+| 0, compact | 21 | 32 px | 11 bytes per image matter more than layout |
+| 1, default | 32 | 32 px | Almost always: start here |
+| 2, highest | 108 (103 with transparency) | 64 px | The preview is large or prominent, and 108 bytes are affordable |
+
+**Which tier?** All three passed the same [test](experiments/everyday/Experiment.pkl)
+on 160 everyday pictures: no invented colour, ripples or wrong overall colour in
+any of them. They differ in how much layout survives. The main shapes were lost in
+18 of the 160 at tier 0, 6 at tier 1 and none at tier 2. At tiers 0 and 1 a small
+bright or dark object spreads into its surroundings.
 
 A preview shows colour and rough layout. Even at 108 bytes it usually won't show
 what the picture is of.
@@ -54,10 +60,10 @@ what the picture is of.
   behind every package, and all of them are tested against the same vectors.
 
 **How good is it?** At 108 bytes it is closer in colour to the original than a
-WebP file of that size on photographs. On graphics such as screenshots and
-charts it was further, when [measured](experiments/large-tiers/Experiment.pkl)
-with an earlier encoder; the [everyday](experiments/everyday/Experiment.pkl)
-experiment measures the current one. For more than about 110 bytes, use a small WebP or AVIF.
+WebP file of that size on photographs, and about level with it on graphics such as
+screenshots and posters ([everyday](experiments/everyday/Experiment.pkl)). No WebP,
+AVIF or JPEG file is as small as the other tiers. With much more than 110 bytes to
+spend, use a small WebP or AVIF.
 
 ## Documentation
 
