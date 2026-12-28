@@ -1,0 +1,129 @@
+name: Website
+
+# Builds the website, and publishes it from master to Cloudflare Pages as
+# https://chromahash.justinchung.net.
+#
+# Set up once, outside this repository: a direct-upload Pages project named
+# `chromahash-comparison` whose production branch is `master`, and the secrets
+# CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit) and CLOUDFLARE_ACCOUNT_ID.
+
+on:
+  push:
+    branches: [master]
+    paths: &paths
+      - "site/**"
+      - "rust/**"
+      - "bindings/wasm/**"
+      - "typescript/**"
+      - "tools/comparison/src/**"
+      - "tools/comparison/pnpm-lock.yaml"
+      - "tools/comparison/fixtures/pins/everyday.json"
+      - ".github/workflows/site.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: |
+            typescript/pnpm-lock.yaml
+            tools/comparison/pnpm-lock.yaml
+            site/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        run: command -v wasm-pack >/dev/null 2>&1 || cargo install wasm-pack --locked
+
+      - name: Build the TypeScript package
+        run: |
+          wasm-pack build --target web bindings/wasm --out-dir ../../typescript/wasm
+          pnpm --prefix typescript install --frozen-lockfile
+          pnpm --prefix typescript run build
+
+      # Checked against their digests however they arrive. Saved even when the
+      # host throttles the downloads half-way, so that a second run finishes.
+      - name: Restore the pictures
+        id: pictures
+        uses: actions/cache/restore@v4
+        with:
+          path: tools/comparison/fixtures/everyday
+          key: everyday-${{ hashFiles('tools/comparison/fixtures/pins/everyday.json') }}
+          restore-keys: everyday-part-
+
+      - name: Make the placeholders
+        id: make
+        run: |
+          pnpm --prefix tools/comparison install --frozen-lockfile
+          pnpm --prefix tools/comparison run build
+          cargo build --manifest-path rust/Cargo.toml --release --example encode_stdin
+          node tools/comparison/dist/site-data.js
+
+      - name: Keep the pictures, or as many as arrived
+        if: always() && steps.pictures.outputs.cache-hit != 'true' && steps.make.outcome != 'skipped'
+        uses: actions/cache/save@v4
+        with:
+          path: tools/comparison/fixtures/everyday
+          key: ${{ steps.make.outcome == 'success' && steps.pictures.outputs.cache-primary-key || format('everyday-part-{0}-{1}', github.run_id, github.run_attempt) }}
+
+      - name: Install the site's packages
+        run: pnpm --prefix site install --frozen-lockfile
+
+      - name: Check
+        run: |
+          pnpm --prefix site run format:check
+          pnpm --prefix site run lint
+          pnpm --prefix site run check
+          pnpm --prefix site run test
+
+      - name: Build
+        run: pnpm --prefix site run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: site/dist
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-site
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: dist
+
+      # --branch=master makes this the production deployment.
+      - name: Publish to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: >-
+            pages deploy dist
+            --project-name=chromahash-comparison
+            --branch=master
+            --commit-hash=${{ github.sha }}
