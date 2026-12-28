@@ -30,6 +30,11 @@ const samples = home.try.map(({ id, name }) => ({ url: fullUrl(picture(id)), nam
     <noscript><p>This page needs JavaScript. The <a href="/gallery/">gallery</a> does not.</p></noscript>
     <p id="status" class="small quiet" role="status"></p>
     <div id="results"></div>
+    <p class="small quiet">
+      WebP here comes from your browser’s own encoder, at the size (8 to 48 px)
+      and quality that come closest in 108 bytes. The homepage and gallery use
+      libwebp 1.4.0 at effort 6.
+    </p>
     <template id="cell">
       <figure>
         <div class="frame"></div>

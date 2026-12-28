@@ -41,7 +41,7 @@ const ratio = `--ratio: ${picture.width} / ${picture.height}`;
         <>
           <b>{FORMATS[format].name}</b>
           <span class="quiet">
-            {shown.bytes} {FORMATS[format].unit}
+            {shown.bytes} {FORMATS[format].unit}{format === "webp" && `, ${shown.width} × ${shown.height} px`}
           </span>
         </>
       )

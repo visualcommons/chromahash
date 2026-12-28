@@ -100,7 +100,11 @@ const cat = picture(home.sizes.id);
       {home.larger.map((c) => <Comparison {...c} formats={["t2", "webp"]} />)}
     </div>
     <p class="small quiet note">
-      Each WebP file is the best of many sizes and qualities that fit.
+      The WebP files are lossy, made with libwebp 1.4.0 (through sharp 0.33.5)
+      at effort 6, the highest. Each picture was tried at long edges of
+      8, 12, 16, 24, 32, 48, 64, 96 and 128 px, each at the highest quality that
+      fits in 108 bytes, container included. The one closest in colour to the
+      original is shown, with its size in pixels.
       <a href={`${REPO}/tree/master/experiments/everyday`}>How this was measured</a>.
       With more bytes than this to spend, use a small WebP or AVIF.
     </p>
