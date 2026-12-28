@@ -34,6 +34,23 @@ jobs:
           install_args: github:getkono/hangshu
       - run: ./tools/ci/check-file-size.py
 
+  # Lists code in the scopes of .countersign/config.toml that changed since a person signed it. It
+  # only reports, so it never holds a merge: `mise run release` is what refuses.
+  audits:
+    name: Human audits
+    runs-on: ubuntu-latest
+    env:
+      MISE_AUTO_INSTALL: "false"
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # what was signed before, to compare with
+      - uses: jdx/mise-action@v2
+        with:
+          install_args: github:getkono/countersign
+      - run: mise run check:audits --report
+
   experiments:
     name: Experiment records
     runs-on: ubuntu-latest

@@ -21,6 +21,9 @@ mise run changelog
 
 ## Cutting a release
 
+`mise run release` refuses while audited code waits for a person to read it. `mise run check:audits`
+lists it, and `countersign` opens the review, where it can be signed or waived. It needs Linux.
+
 1. **Refresh the changelog** and add any `Removed` entries by hand:
 
    ```bash

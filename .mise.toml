@@ -20,6 +20,7 @@ dotnet = "9"
 "aqua:jdx/hk" = "1.56.1"    # git hook manager; config in hk.pkl, install with `hk install`
 "aqua:apple/pkl" = "0.33.2" # evaluates the experiment records in experiments/
 "github:getkono/hangshu" = "0.2.0" # counts lines for the file size check
+"github:getkono/countersign" = { version = "0.1.0-rc.3", os = ["linux"] } # signed human audits (check:audits); no macOS binaries yet
 
 [settings]
 experimental = true
@@ -684,6 +685,12 @@ run = "./tools/ci/check-versions.sh"
 [tasks."check:size"]
 description = "Check that no hand-written file is too long"
 run = "python3 tools/ci/check-file-size.py"
+
+# Which audited files changed since a person last signed them. The scopes are in
+# `.countersign/config.toml`; `countersign` with no arguments opens the review itself.
+[tasks."check:audits"]
+description = "List audited code that changed since a person signed it (exit 1 when any did; `--report` always exits 0)"
+run = "countersign check"
 
 # Independently re-derive the spec constants and check them against
 [tasks."validate:spec"]
