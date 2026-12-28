@@ -25,8 +25,10 @@ pub fn choose(mean: [f64; 3]) -> [u32; 3] {
     ];
     let target = shown(mean);
     // Chroma code 0 is never written.
-    let near =
-        |code: u32, lowest: i64| [0i64, -1, 1].map(|d| (code as i64 + d).clamp(lowest, 127) as u32);
+    let near = |code: u32, lowest: i64| {
+        let code = code as i64;
+        [code, code - 1, code + 1].map(|c| c.clamp(lowest, 127) as u32)
+    };
 
     let mut best = nominal;
     let mut best_error = f64::INFINITY;
