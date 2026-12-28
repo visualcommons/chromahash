@@ -5,7 +5,7 @@ import "../Corpora.pkl"
 question =
   "Does ChromaHash still beat WebP and JPEG of the same size when their headers cost nothing?"
 
-status = "frozen"
+status = "decided"
 
 arms {
   new { name = "tier 0"; tier = 0 }
@@ -67,3 +67,37 @@ criteria {
 }
 
 command = "mise run experiment headerless"
+
+results {
+  new {
+    path = "photo.json"
+    file = read("photo.json")
+    sha256 = "5960facb3c5e0d200bc2924711bab60e0bedc9b4c0c3369e679750ca36925d70"
+  }
+  new {
+    path = "graphic.json"
+    file = read("graphic.json")
+    sha256 = "7080785dcb5a8fca625f8626d481bb6354d39ea1e70e031538bef570731555b9"
+  }
+}
+
+verdicts {
+  ["tier 0"] {
+    passed = false
+    because =
+      "Better than bare JPEG on photographs, by 0.73 at 32 px [0.53, 0.94]. On graphics no interval excludes zero. Bare WebP fits 21 bytes for only 31 of the 160 pictures."
+  }
+  ["tier 1"] {
+    passed = false
+    because =
+      "Better than bare JPEG on photographs, by 0.58 at 32 px [0.39, 0.77]. Worse on graphics, by 0.34 at 32 px [0.04, 0.65]. Bare WebP fits 32 bytes for 155 of the 160 pictures."
+  }
+  ["tier 2"] {
+    passed = false
+    because =
+      "Level with bare JPEG on photographs: 0.02 better at 32 px [0.14 better, 0.10 worse]. Worse on graphics, by 0.63 at 32 px [0.33, 0.93]."
+  }
+}
+
+conclusion =
+  "No tier meets the criteria on both kinds of picture. The best rival is JPEG in every case, not WebP. On photographs tiers 0 and 1 still win clearly. Tier 2's lead over a WebP file is mostly the file's headers: against a JPEG without them it is level on photographs and worse on graphics. Every tier has less false structure than the rivals on both, but by less than the one level that can be seen. No single picture decides any answer. So at 21 and 32 bytes the format is the closer placeholder for photographs, and at 108 bytes an application that packs its own JPEG files gets colours at least as close."
