@@ -8,7 +8,7 @@ pub use color::{Gamut, OutputGamut, UnsupportedOutputGamut};
 pub(crate) use color::{M2, M2_INV};
 
 /// Wire-format generation, stored in the `version` field of byte 0. See
-/// [`is_readable`] for what a decoder accepts.
+/// `is_readable` for what a decoder accepts.
 pub const FORMAT_VERSION: u8 = 1;
 
 /// Width of the byte-0 `version` field (bits 0..3).

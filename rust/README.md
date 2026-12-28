@@ -11,8 +11,8 @@ grid, and alpha. The byte length is self-describing from the first byte.
 
 This is the **Rust** implementation. It is part of a multi-language project whose
 implementations are validated **bit-exact** against a shared specification, so the
-same input produces the same placeholder in every language. The crate is
-zero-dependency.
+same input produces the same placeholder in every language. The crate has
+no dependencies by default.
 
 ```toml
 [dependencies]
@@ -20,6 +20,12 @@ chromahash = "0.8"
 ```
 
 The minimum supported Rust version (MSRV) is **1.85**.
+
+To render into BT.2020 or ProPhoto RGB, or at 16 bits per channel, turn on the
+`gamut` feature. It is unstable, needs Rust 1.92, and adds the `gamut-core` and
+`gamut-color` crates. Its decodes take roughly twice as long, which is still
+about 0.2 ms at the default size on the one machine measured so far
+([record](https://github.com/visualcommons/chromahash/blob/master/experiments/gamut-path/Experiment.pkl)).
 
 See the [project repository](https://github.com/visualcommons/chromahash) for the
 full format specification, the other language implementations, and usage

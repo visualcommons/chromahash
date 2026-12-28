@@ -1,0 +1,11 @@
+{
+  "rounds": 200,
+  "cases": [
+    { "tier": 0, "output": "sRGB 8-bit", "built_in_us": 63.9, "ratio": 1.75, "ratio_p10": 1.62, "ratio_p90": 1.88 },
+    { "tier": 0, "output": "BT.2020 16-bit", "built_in_us": 63.9, "ratio": 2.63, "ratio_p10": 2.50, "ratio_p90": 2.93 },
+    { "tier": 1, "output": "sRGB 8-bit", "built_in_us": 97.4, "ratio": 1.77, "ratio_p10": 1.63, "ratio_p90": 1.89 },
+    { "tier": 1, "output": "BT.2020 16-bit", "built_in_us": 99.1, "ratio": 2.28, "ratio_p10": 2.14, "ratio_p90": 2.43 },
+    { "tier": 2, "output": "sRGB 8-bit", "built_in_us": 1441.0, "ratio": 1.58, "ratio_p10": 1.16, "ratio_p90": 1.97 },
+    { "tier": 2, "output": "BT.2020 16-bit", "built_in_us": 2985.7, "ratio": 1.57, "ratio_p10": 1.18, "ratio_p90": 2.06 }
+  ]
+}

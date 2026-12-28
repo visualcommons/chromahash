@@ -6,6 +6,9 @@
 # same paths.
 no_default_features = true
 
+# Otherwise every mutant of src/gamut.rs survives, because it isn't compiled.
+features = ["gamut"]
+
 # See [profile.mutants] in Cargo.toml.
 profile = "mutants"
 

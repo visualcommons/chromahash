@@ -2,6 +2,6 @@
 //! read by every binding.
 
 mod generate;
-mod images;
+pub(crate) mod images;
 #[cfg(feature = "spec-vectors")]
 mod read_back;

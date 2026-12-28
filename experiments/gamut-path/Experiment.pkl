@@ -1,0 +1,33 @@
+amends "../Template.pkl"
+
+/// Tuning data only: a virtual machine with other work on it. The deciding run
+/// belongs on quiet hardware, with the other timings (issue #198).
+question = "How much slower is a decode through the `gamut` feature than through the built-in path?"
+
+status = "draft"
+
+rivals {}
+
+corpora {}
+
+metrics {
+  new {
+    name = "ratio"
+    better = "lower"
+    measures =
+      "Time of a decode through the feature over a decode by the built-in path to 8-bit sRGB, of the same hash: the median of 200 rounds in which the two take turns, with the 10th and 90th percentile."
+  }
+}
+
+statistics { method = "median and percentiles over the rounds"; resamples = 1000 }
+
+command =
+  "cargo run --manifest-path rust/Cargo.toml --release --example bench_gamut --features gamut"
+
+results {
+  new {
+    path = "vm.json"
+    file = read("vm.json")
+    sha256 = "e9452812b2a054134bad1fd23561dbad308da60987f96a56b646cfe1d547739c"
+  }
+}

@@ -58,7 +58,8 @@ impl Channel {
     }
 }
 
-fn render(hash: &[u8], w: usize, h: usize, output: OutputGamut) -> Vec<u8> {
+/// Call `emit` with the OKLAB colour and the opacity of each pixel, in rows.
+fn render(hash: &[u8], w: usize, h: usize, mut emit: impl FnMut([f64; 3], f64)) {
     let (header, mut rest) = Header::read(hash);
     let [l_dc, a_dc, b_dc] = header.mean_oklab();
     let [l_scale, a_scale, b_scale] = header.scales();
@@ -83,31 +84,48 @@ fn render(hash: &[u8], w: usize, h: usize, output: OutputGamut) -> Vec<u8> {
     }
     let (cos_x, cos_y) = CosTable::pair(w, h, order.take(need));
     let cos = (&cos_x, &cos_y);
-    let gamma = GammaTable::shared(output);
 
-    let mut rgba = Vec::with_capacity(w * h * 4);
     for y in 0..h {
         for x in 0..w {
             let at = (x, y);
-            // Lightness can ring past black or white. Chroma outside the output
-            // gamut is clipped per channel.
+            // Lightness can ring past black or white.
             let lab = [clamp01(l.at(at, cos)), a.at(at, cos), b.at(at, cos)];
-            let rgb = oklab_to_linear_output(lab, output);
-            rgba.extend(rgb.map(|v| gamma.encode(clamp01(v))));
-            let opacity = alpha.as_ref().map_or(1.0, |c| clamp01(c.at(at, cos)));
-            rgba.push(round_half_away_from_zero(255.0 * opacity) as u8);
+            emit(lab, alpha.as_ref().map_or(1.0, |c| clamp01(c.at(at, cos))));
         }
     }
-    rgba
+}
+
+/// The natural size, no larger than `max_w` × `max_h`.
+fn output_size(hash: &[u8], max_w: u32, max_h: u32) -> (u32, u32) {
+    let (header, _) = Header::read(hash);
+    let (w, h) = decode_output_size(header.aspect, header.tier);
+    (w.min(max_w), h.min(max_h))
+}
+
+/// Decode to OKLAB and opacity, before any choice of output gamut.
+#[cfg(feature = "gamut")]
+pub fn decode_oklab(hash: &[u8], max_w: u32, max_h: u32) -> (u32, u32, Vec<[f64; 4]>) {
+    let (w, h) = output_size(hash, max_w, max_h);
+    let mut pixels = Vec::with_capacity(w as usize * h as usize);
+    render(hash, w as usize, h as usize, |[l, a, b], opacity| {
+        pixels.push([l, a, b, opacity]);
+    });
+    (w, h, pixels)
 }
 
 /// Decode at the natural size, no larger than `max_w` × `max_h`, into sRGB,
 /// Display P3 or Adobe RGB.
 pub fn decode(hash: &[u8], max_w: u32, max_h: u32, output: OutputGamut) -> (u32, u32, Vec<u8>) {
-    let (header, _) = Header::read(hash);
-    let (w, h) = decode_output_size(header.aspect, header.tier);
-    let (w, h) = (w.min(max_w), h.min(max_h));
-    (w, h, render(hash, w as usize, h as usize, output))
+    let (w, h) = output_size(hash, max_w, max_h);
+    let gamma = GammaTable::shared(output);
+    let mut rgba = Vec::with_capacity(w as usize * h as usize * 4);
+    render(hash, w as usize, h as usize, |lab, opacity| {
+        // Chroma outside the output gamut is clipped per channel.
+        let rgb = oklab_to_linear_output(lab, output);
+        rgba.extend(rgb.map(|v| gamma.encode(clamp01(v))));
+        rgba.push(round_half_away_from_zero(255.0 * opacity) as u8);
+    });
+    (w, h, rgba)
 }
 
 /// The mean colour as sRGB and opacity, without a render.
