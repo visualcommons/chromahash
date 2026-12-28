@@ -13,9 +13,14 @@ import sharp from "sharp";
 import { rgbaToThumbHash, thumbHashToRGBA } from "thumbhash";
 import { decodeViaRust, encodeViaRust } from "../adapters/chromahash.ts";
 import { aspectFidelity } from "../aspect.ts";
+import { sharded } from "../shards.ts";
 import { LIMITS, faults, opaque } from "./accept.ts";
 import { type Defects, defects } from "./defects.ts";
-import { everydayFile, everydayImages } from "./everyday.ts";
+import {
+  type EverydayImage,
+  everydayFile,
+  everydayImages,
+} from "./everyday.ts";
 import type { Raster } from "./metrics.ts";
 
 /** ThumbHash accepts no larger picture. */
@@ -151,24 +156,31 @@ function judge(all: readonly PictureScores[]): void {
   }
 }
 
+async function scorePicture(d: EverydayImage): Promise<PictureScores> {
+  const original = await opaque(everydayFile(d));
+  return {
+    image: d.title,
+    content: d.content,
+    kind: d.kind,
+    split: d.split,
+    formats: {
+      "tier 0": score(original, chromaHash(original, 0)),
+      "tier 1": score(original, chromaHash(original, 1)),
+      thumbhash: score(original, await thumbHash(original)),
+      blurhash: score(original, await blurHash(original)),
+    },
+  };
+}
+
 async function main([step, file]: string[]): Promise<void> {
   if (step === "judge" && file) {
     judge(JSON.parse(readFileSync(file, "utf8")) as PictureScores[]);
   } else if (step === "score" && file) {
-    const scores: PictureScores[] = [];
-    for (const split of ["tune", "sealed"] as const) {
-      for (const d of await everydayImages(split)) {
-        const original = await opaque(everydayFile(d));
-        const { title: image, content, kind } = d;
-        const formats = {
-          "tier 0": score(original, chromaHash(original, 0)),
-          "tier 1": score(original, chromaHash(original, 1)),
-          thumbhash: score(original, await thumbHash(original)),
-          blurhash: score(original, await blurHash(original)),
-        };
-        scores.push({ image, content, kind, split, formats });
-      }
-    }
+    const drawn = [
+      ...(await everydayImages("tune")),
+      ...(await everydayImages("sealed")),
+    ];
+    const scores = await sharded(drawn, scorePicture);
     const lines = scores.map((s) => JSON.stringify(s)).join(",\n");
     writeFileSync(file, `[\n${lines}\n]\n`);
     judge(scores);

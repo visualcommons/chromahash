@@ -4,7 +4,7 @@ import "../Corpora.pkl"
 
 question = "Do ThumbHash and BlurHash show faults on everyday pictures that ChromaHash does not?"
 
-status = "frozen"
+status = "decided"
 
 arms {
   new { name = "tier 0"; tier = 0 }
@@ -73,4 +73,22 @@ statistics { method = "counts" }
 
 command = "mise run experiment rivals"
 
-results {}
+results {
+  new {
+    path = "scores.json"
+    file = read("scores.json")
+    sha256 = "16db1ac4fdda7bc40b02a8b4d4988358f5e63750e8eee764d65a5f532e722b59"
+  }
+}
+
+verdicts {
+  ["tier 0"] {
+    passed = false
+    because =
+      "Meets the first two rules and not the third. No faults, while ThumbHash invents colour in 20 of the 160 gating pictures and has some fault in 47, and BlurHash in 44 and 63. But its own shape is off by 6.2% in one picture, where the rule allows none; ThumbHash's is off by more than 5% in 64."
+  }
+  ["tier 1"] { passed = false; because = "The same counts as tier 0." }
+}
+
+conclusion =
+  "Rivals do invent colour in ordinary pictures: ThumbHash in one of eight and BlurHash in more than one of four, where ChromaHash does in none. This is what its encoder was built to avoid, by the same measure, so it shows that the fault is common and avoidable, not that ChromaHash is better at everything. The claim that its shape is never visibly off fails: rounding the preview to whole pixels puts one picture of 160 over 5%, against 64 for ThumbHash. At 21 bytes, the same size as ThumbHash, it loses the main shapes about as often: 18 pictures against 20."

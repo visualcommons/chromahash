@@ -63,7 +63,7 @@ export interface ImageScores {
 }
 
 /** A codec's file, before the costlier score only a winner needs. */
-interface Candidate {
+export interface Candidate {
   decoded: Raster;
   bytes: number;
   blurred: number[];
@@ -90,8 +90,19 @@ function chromahash(reference: Raster, tier: number): Scores {
   return score(reference, decoded, hash.length);
 }
 
+/** Thumbnails of every size a codec may use, by long edge. */
+export function thumbnails(reference: Raster): Map<number, Raster> {
+  const longEdge = Math.max(reference.width, reference.height);
+  return new Map(
+    CODEC_EDGES.filter((e) => e <= longEdge).map((e) => [
+      e,
+      shrink(reference, e),
+    ]),
+  );
+}
+
 /** Every file one codec makes of a picture, encoded and scored once each. */
-class CodecFiles {
+export class CodecFiles {
   private readonly files = new Map<string, Promise<Buffer>>();
   private readonly scored = new Map<string, Promise<Candidate>>();
 
@@ -168,7 +179,7 @@ class CodecFiles {
    */
   async best(
     budget: number,
-  ): Promise<{ best: Scores | null; bySize: Record<string, number[]> }> {
+  ): Promise<{ best: Candidate | null; bySize: Record<string, number[]> }> {
     let best: Candidate | null = null;
     const bySize: Record<string, number[]> = {};
     const total = (c: Candidate) => c.blurred.reduce((a, b) => a + b, 0);
@@ -179,10 +190,7 @@ class CodecFiles {
       bySize[edge] = c.blurred;
       if (best === null || total(c) < total(best)) best = c;
     }
-    return {
-      best: best && score(this.reference, best.decoded, best.bytes),
-      bySize,
-    };
+    return { best, bySize };
   }
 }
 
@@ -194,13 +202,7 @@ export async function scoreImage(
   for (const arm of ARMS) {
     scores[arm.name] = chromahash(reference, arm.tier);
   }
-  const longEdge = Math.max(reference.width, reference.height);
-  const thumbs = new Map(
-    CODEC_EDGES.filter((e) => e <= longEdge).map((e) => [
-      e,
-      shrink(reference, e),
-    ]),
-  );
+  const thumbs = thumbnails(reference);
   const fixedSize: ImageScores["fixedSize"] = {};
   for (const codec of CODECS) {
     const files = new CodecFiles(reference, codec, thumbs);
@@ -208,7 +210,7 @@ export async function scoreImage(
       const budget = scores[arm.name]?.bytes ?? 0;
       const contender = `${codec} <= ${arm.name}`;
       const { best, bySize } = await files.best(budget);
-      scores[contender] = best;
+      scores[contender] = best && score(reference, best.decoded, best.bytes);
       fixedSize[contender] = bySize;
     }
   }
