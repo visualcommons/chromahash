@@ -26,8 +26,8 @@ use chromahash_c::{
 };
 
 /// Byte lengths per tier code (spec §3.3), opaque then alpha.
-const OPAQUE_LEN: [usize; 5] = [21, 32, 108, 411, 1623];
-const ALPHA_LEN: [usize; 5] = [21, 32, 103, 388, 1528];
+const OPAQUE_LEN: [usize; 3] = [21, 32, 108];
+const ALPHA_LEN: [usize; 3] = [21, 32, 103];
 
 /// A sentinel no allocator returns, so a test can tell "left untouched" from
 /// "overwritten with NULL" or "overwritten with a handle".

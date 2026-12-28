@@ -54,7 +54,7 @@ private func mixedItems() -> [ImageInput] {
       width: 4, height: 8, rgba: solidImage(4, 8, 30, 200, 120, 128), gamut: .adobeRGB,
       quality: 2),
     ImageInput(
-      width: 16, height: 16, rgba: horizontalGradient(16, 16), gamut: .bt2020, quality: 3),
+      width: 16, height: 16, rgba: horizontalGradient(16, 16), gamut: .bt2020, quality: 2),
     ImageInput(
       width: 1, height: 1, rgba: solidImage(1, 1, 255, 0, 0, 255), gamut: .proPhotoRGB,
       quality: ChromaHash.maxTier),
@@ -84,7 +84,7 @@ private func encodeSerial(_ items: [ImageInput]) throws -> [ChromaHash] {
     ImageInput(width: 8, height: 8, rgba: rgba, gamut: .sRGB, quality: $0)
   }
   let batch = try BatchEncoder().encodeBatch(items)
-  #expect(batch.map { $0.hash.count } == [21, 32, 108, 411, 1623])
+  #expect(batch.map { $0.hash.count } == [21, 32, 108])
 }
 
 /// An item with no explicit tier must match `encode` — the codes are ordered by

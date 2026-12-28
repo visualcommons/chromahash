@@ -1,13 +1,8 @@
-import { splitFor, tierFor } from "./corpus.ts";
 import { aspectFidelity, log2ToPct } from "./aspect.ts";
-import { METRIC_DOCS, metricTh, renderMetricsTab } from "./report-metrics.ts";
-import { layoutStyles, renderLayoutTab } from "./report-layout.ts";
+import { isReal } from "./corpus.ts";
 import { esc } from "./html.ts";
-import {
-  computePairedComparisons,
-  type PairedComparison,
-  pickVersionBaseline,
-} from "./paired.ts";
+import { layoutStyles, renderLayoutTab } from "./report-layout.ts";
+import { METRIC_DOCS, metricTh, renderMetricsTab } from "./report-metrics.ts";
 import { bootstrapCI, quantile } from "./stats.ts";
 import type {
   FormatResult,
@@ -361,43 +356,6 @@ ${stats
 }
 
 /**
- * Render the paired version-A/B tables: one block per candidate column, each
- * differenced per-image against the released-tag baseline. A CI that excludes
- * zero is the signal — the unpaired tables above cannot resolve differences
- * this small (see paired.ts).
- */
-function pairedTable(comparisons: PairedComparison[]): string {
-  if (comparisons.length === 0) return "";
-  return comparisons
-    .map(
-      (
-        cmp,
-      ) => `<h4 style="margin:12px 0 4px;font-size:0.9rem">${cmp.candidate} vs ${cmp.baseline}</h4>
-<table>
-<tr><th>Metric</th><th>${cmp.baseline}</th><th>${cmp.candidate}</th><th>Mean Δ</th><th>Δ%</th><th>95% CI of paired Δ</th><th>win/tie/loss</th><th>sign p</th><th>n</th></tr>
-${cmp.metrics
-  .map((m) => {
-    // A CI strictly on one side of zero is a consistent shift, not noise.
-    const real = m.ci[0] > 0 || m.ci[1] < 0;
-    const cls = !real ? "" : m.meanDelta < 0 ? "metric-good" : "metric-bad";
-    return `<tr>
-  <td><strong>${m.metric}</strong></td>
-  <td>${m.baselineMean.toFixed(4)}</td>
-  <td>${m.candidateMean.toFixed(4)}</td>
-  <td><span class="${cls}">${m.meanDelta.toFixed(4)}</span></td>
-  <td><span class="${cls}">${m.deltaPct !== null ? `${m.deltaPct.toFixed(2)}%` : "N/A"}</span></td>
-  <td>${m.ci[0].toFixed(4)}&nbsp;&ndash;&nbsp;${m.ci[1].toFixed(4)}</td>
-  <td>${m.wins}/${m.ties}/${m.losses}</td>
-  <td>${m.signP.toFixed(4)}</td>
-  <td>${m.pairs}</td>
-</tr>`;
-  })
-  .join("\n")}
-</table>`,
-    )
-    .join("\n");
-}
-/**
  * Photographic categories: the primary "natural & realistic" summary. Portrait
  * and Night are natural photographs too — they only carry their own category
  * so the report can break them out.
@@ -420,9 +378,6 @@ export const FORMAT_NAMES = [
   "ChromaHash t0",
   "ChromaHash t1",
   "ChromaHash t2",
-  "ChromaHash t3",
-  "ChromaHash t4",
-  "ChromaHash",
   "ThumbHash",
   "BlurHash",
   "lqip-modern",
@@ -515,8 +470,8 @@ const CONTENT_TABS: TabGroup[] = [
 /** One image row: the original, then every format's decode at one scale. */
 function imageRow(entry: ImageEntry): string {
   // One box per row, from the original's aspect ratio: every format in the
-  // row is then drawn at the same scale, so a 4x4 WebP and a 97x100
-  // ChromaHash t3 are compared as displayed rather than as decoded.
+  // row is then drawn at the same scale, so a 4x4 WebP and a 100x67
+  // ChromaHash t2 are compared as displayed rather than as decoded.
   const box = rowBox(entry.originalWidth, entry.originalHeight);
   return `
 <div class="image-row">
@@ -596,9 +551,8 @@ function contentTab(
   // often 32x21 — magnified by the browser. Blockiness there is the
   // magnification, not the format; the `Pixels / Smoothed` control switches
   // between the samples and the browser's interpolation of them, and neither is
-  // a blur. The ChromaHash native-render row is the format drawing the same 32
-  // bytes at full size, which is the only preview here that is not magnified.
-  const previewNote = `<p class="section-note">Each preview is that format's decode at its <em>own</em> resolution, scaled up to a common box — so a 32x21 decode is magnified about seven times. Blocky edges are that magnification, not the format. <strong>Pixels / Smoothed</strong> in the toolbar switches between the stored samples and the browser's interpolation of them; neither is a blur, and placeholders are usually shown blurred. The <em>ChromaHash native render</em> row is the same 32 bytes drawn directly at full size — the one preview here that is not magnified, and the honest comparison for how much of the texture belongs to the format.</p>`;
+  // a blur.
+  const previewNote = `<p class="section-note">Each preview is that format's decode at its <em>own</em> resolution, scaled up to a common box — so a 32x21 decode is magnified about seven times. Blocky edges are that magnification, not the format. <strong>Pixels / Smoothed</strong> in the toolbar switches between the stored samples and the browser's interpolation of them; neither is a blur, and placeholders are usually shown blurred.</p>`;
 
   const galleries = present
     .map((c) => {
@@ -692,28 +646,20 @@ export function generateReport(
     showImplementations?: boolean;
     /** Extra HTML injected at the top of the overview tab (the R-D section). */
     preludeHtml?: string;
-    /** Render paired A/B tables against the newest released tag (version runs). */
-    paired?: boolean;
   },
 ): string {
-  // Drop columns nothing produced a result for. FORMAT_NAMES carries the bare
-  // "ChromaHash" name alongside the per-tier ones, and the standard lineup emits
-  // only the tiered adapters -- so every table used to carry a phantom
-  // `ChromaHash | 0* | 0.0` row. Harmless as a blank line; actively wrong once
-  // the layout table reads a zero-image format as "carries no shape of its own".
+  // Drop columns nothing produced a result for.
   const formatNames = (opts?.formatNames ?? FORMAT_NAMES).filter((n) =>
     entries.some((e) => e.formatResults.some((r) => r.formatName === n)),
   );
   const languages = LANGUAGES;
-  // The cross-language verification tab is only meaningful for the cross-format
-  // report; the version-comparison report (one chromahash build per column) hides it.
   const showImplementations = opts?.showImplementations ?? true;
 
-  const realEntries = entries.filter((e) => tierFor(e.name) === "real");
+  const realEntries = entries.filter((e) => isReal(e.name));
   // Intersected with the tier, not category alone. `categorizeImage` falls
   // through to "Realistic" for any filename it does not recognise, and
   // PHOTO_CATEGORIES includes "Realistic" -- so a file under an unknown prefix
-  // would count as a photograph here while `tierFor` called it synthetic, and
+  // would count as a photograph here while `isReal` called it synthetic, and
   // the headline table and the Layout tab would silently be computed over
   // different image sets while both being labelled "Layout".
   const photoEntries = realEntries.filter((e) =>
@@ -724,42 +670,6 @@ export function generateReport(
   // summary misleading.
   const headlineStats = computeFormatStats(photoEntries, formatNames);
   const allStats = computeFormatStats(entries, formatNames);
-
-  // Split summaries (see corpus.ts); the tables only render when the run
-  // scored more than one split. The report never scores the sealed holdout2
-  // (main.ts drops it), so the only holdout it can show is the graphics one.
-  const hasHoldout = entries.some((e) => splitFor(e.name) === "holdout");
-  const hasTune2 = entries.some((e) => splitFor(e.name) === "tune2");
-  const tuneStats = computeFormatStats(
-    entries,
-    formatNames,
-    (e) => splitFor(e.name) === "tune",
-  );
-  const tune2Stats = computeFormatStats(
-    entries,
-    formatNames,
-    (e) => splitFor(e.name) === "tune2",
-  );
-  const holdoutStats = computeFormatStats(
-    entries,
-    formatNames,
-    (e) => splitFor(e.name) === "holdout",
-  );
-
-  // Paired A/B against the newest released tag. Only version runs put two
-  // builds of the same format on the same images, so only they get this.
-  const pairedBaseline = opts?.paired ? pickVersionBaseline(formatNames) : null;
-  const pairedAll = pairedBaseline
-    ? computePairedComparisons(entries, pairedBaseline, formatNames)
-    : [];
-  const pairedHoldout =
-    pairedBaseline && hasHoldout
-      ? computePairedComparisons(
-          entries.filter((e) => splitFor(e.name) === "holdout"),
-          pairedBaseline,
-          formatNames,
-        )
-      : [];
 
   // Check cross-language consistency
   const harnessesSkipped = entries.every((e) => e.harnessResults.length === 0);
@@ -781,9 +691,7 @@ export function generateReport(
     return { language: lang, pass: observed.every((r) => r.matches) };
   });
 
-  // Only tabs with content are emitted: --rd narrows the corpus to
-  // photographs and --versions hides the cross-language tab, so both alternate
-  // modes would otherwise render empty sections.
+  // `--rd` narrows the corpus to photographs, which leaves the other tabs empty.
   const contentTabs = CONTENT_TABS.map((g) => ({
     group: g,
     html: contentTab(g, entries, formatNames),
@@ -797,7 +705,7 @@ export function generateReport(
     ),
   );
 
-  const scoringNote = `Placeholders are judged at the size they are shown: every format's decode is upscaled to a display-resolution reference — the original capped to 512&nbsp;px on the long edge — and scored there. Both sides are composited over a white backdrop first, so transparency has a defined meaning. The seven metrics above marked <em>iqa-cli</em> are computed by <a href="https://crates.io/crates/iqa-cli" rel="noreferrer"><code>iqa-cli</code></a>; window-based ones are omitted (N/A) for images below their minimum size. The two marked <em>measured here</em> are computed by this harness — ringing deliberately samples the decode nearest-neighbour rather than reusing that upscale, because the resampler overshoots and would otherwise be credited to the format. <strong>Speed is not measured here.</strong> This report answers "how good does each format look at a given size"; encode and decode timings come from a dedicated harness that controls for run-to-run noise (repeated blocks, a minimum-of-blocks estimator, confidence intervals) and are published in <code>spec/PERFORMANCE.md</code>. Timing a format while the machine is busy scoring every other one, as this page used to, produces a number that measures the load rather than the codec.`;
+  const scoringNote = `Placeholders are judged at the size they are shown: every format's decode is upscaled to a display-resolution reference — the original capped to 512&nbsp;px on the long edge — and scored there. Both sides are composited over a white backdrop first, so transparency has a defined meaning. The seven metrics above marked <em>iqa-cli</em> are computed by <a href="https://crates.io/crates/iqa-cli" rel="noreferrer"><code>iqa-cli</code></a>; window-based ones are omitted (N/A) for images below their minimum size. The two marked <em>measured here</em> are computed by this harness — ringing deliberately samples the decode nearest-neighbour rather than reusing that upscale, because the resampler overshoots and would otherwise be credited to the format. <strong>Speed is not measured here.</strong>`;
 
   const tabs: { id: string; label: string; html: string }[] = [
     {
@@ -821,38 +729,6 @@ ${layoutHtml ? '<li><a href="#" data-tab="layout"><strong>Layout</strong></a> �
 <li><a href="#" data-tab="metrics"><strong>Metrics</strong></a> — what each number means, how to read its scale, and where it is defined.</li>
 ${showImplementations ? '<li><a href="#" data-tab="implementations"><strong>Cross-language</strong></a> — proof that every ChromaHash implementation produces identical bytes.</li>' : ""}
 </ul>
-${
-  pairedAll.length > 0
-    ? `
-<h3>Paired A/B vs ${pairedBaseline}</h3>
-<p class="section-note">Every column differenced against <strong>${pairedBaseline}</strong> <em>per image</em>, then aggregated. The unpaired tables carry the corpus's image-to-image spread, which dwarfs the difference between two builds of one format; pairing cancels it. <strong>Negative Δ = the candidate is better</strong> (signs are normalized per metric). A 95% CI that excludes zero is a consistent shift rather than noise; the sign test reports direction independently of effect size.</p>
-${pairedTable(pairedAll)}
-${
-  pairedHoldout.length > 0
-    ? `<h4>Graphics holdout only</h4>
-<p class="section-note">The graphics corpus's holdout, which no committed result or recorded decision has read. It holds no photograph and no fetchable cut-out: the photographic and alpha holdouts are retired into <strong>tune2</strong>, and their replacement, <strong>holdout2</strong>, is sealed and never scored by this report.</p>
-${pairedTable(pairedHoldout)}`
-    : ""
-}
-`
-    : ""
-}${
-  hasHoldout || hasTune2
-    ? `
-<h3>By corpus split</h3>
-<p class="section-note">Constants sweeps tune on the <strong>tune</strong> split. <strong>tune2</strong> is the retired holdouts: the photographic one (Kodak True Color suite + eight curated photos), spent because it informed a decision in every round, and the seven surviving cut-outs of the alpha one. It is tuning data now and says nothing out of sample. <strong>holdout</strong> is the graphics corpus's holdout. The out-of-sample split, <strong>holdout2</strong> (photographic and alpha), is sealed and never scored here.</p>
-<details class="methodology">
-<summary>Per-split tables</summary>
-<div class="inner">
-<h4>Tune split</h4>
-${formatStatsTable(tuneStats)}
-${hasTune2 ? `<h4>tune2 (the retired holdouts)</h4>\n${formatStatsTable(tune2Stats)}` : ""}
-${hasHoldout ? `<h4>Graphics holdout</h4>\n${formatStatsTable(holdoutStats)}` : ""}
-</div>
-</details>
-`
-    : ""
-}
 <details class="methodology">
 <summary>Everything at once — all ${entries.length} images, photographs and synthetic fixtures together</summary>
 <div class="inner">
@@ -1142,7 +1018,7 @@ export function categorizeImage(fileName: string): ImageCategory {
   if (base.startsWith("illust-")) return "Illustration";
   if (base.startsWith("portrait-")) return "Portrait";
   if (base.startsWith("night-")) return "Night";
-  // High-chroma curated photos and the Kodak holdout suite are ordinary
+  // High-chroma curated photos and the Kodak suite are ordinary
   // photographs — they belong to Natural, not a category of their own.
   if (
     base.startsWith("natural-") ||

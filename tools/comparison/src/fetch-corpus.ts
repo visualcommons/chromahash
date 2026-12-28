@@ -1,23 +1,22 @@
 /**
- * Fetch the photographs the CI gates and the report score, waiting out a host
- * that throttles. Every file is kept as it arrives, so a run that gives up
+ * Download the photographs the CI gate and the report score, waiting out a
+ * host that throttles. Files are kept as they arrive, so a run that gives up
  * leaves the next one less to fetch.
  *
  *   node dist/fetch-corpus.js [MINUTES]    give up after MINUTES (default 25)
  */
 
 import { CorpusFetchError } from "./corpus-pin.ts";
-import { ensureHoldoutImages } from "./holdout-images.ts";
-import { ensureNaturalImages } from "./natural-images.ts";
+import { ensurePins } from "./corpus.ts";
 
-/** Wikimedia's throttle window for full-size files is about ten minutes. */
+/** Wikimedia throttles full-size files for about ten minutes at a time. */
 const PAUSE_SECONDS = 90;
 
 const deadline = Date.now() + Number(process.argv[2] ?? 25) * 60_000;
 for (;;) {
   try {
-    await ensureNaturalImages();
-    await ensureHoldoutImages();
+    await ensurePins("photo");
+    await ensurePins("kodak");
     break;
   } catch (err) {
     // A digest mismatch is not a busy host: waiting would not mend it.

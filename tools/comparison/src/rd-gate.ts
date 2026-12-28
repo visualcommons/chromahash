@@ -1,53 +1,28 @@
 /**
- * R-D regression gate (roadmap U18).
+ * Quality gate for the encoder: encode eight pinned photographs at the default
+ * tier and fail if their mean colour difference (ΔE00) has moved more than a
+ * tolerance from the committed baseline.
  *
- * `ci-comparison.yml` runs the cross-format report, which proves the harness
- * still works — it does not prove the format still performs. A change that
- * quietly cost 5% of default-tier quality would render a perfectly healthy
- * report and pass. This gate closes that: it encodes a fixed handful of corpus
- * images at the 32-byte default (tier code 1; the old numbering EXPERIMENTS.md
- * uses called it "tier 0"), scores mean ΔE00, and fails if the result has
- * drifted past a tolerance from a checked-in baseline.
+ * An improvement past the tolerance fails too, because a stale baseline no
+ * longer guards anything. Refresh it on purpose with `--update`.
  *
- * Deliberately small — a few content-pinned photos, no codec baselines, no
- * ladder — so it costs a CI job seconds and can run on every pull request.
- * The full R-D picture is what `rd-budget` and the sweeps are for.
- *
- * The gate is two-sided. A regression fails, and so does an *improvement*
- * beyond tolerance: the baseline is then stale, and a stale baseline silently
- * stops gating. Refresh it deliberately with `--update`.
- *
- * Usage:
- *   node dist/rd-gate.js [--update] [--tolerance 1.0] [--baseline <path>]
+ *   node dist/rd-gate.js [--update] [--tolerance 1.0] [--baseline FILE]
  */
 
 import fs from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import {
-  RUST_CLI,
-  decodeViaRust,
-  encodeViaRust,
-} from "./adapters/chromahash.ts";
+import { decodeViaRust, encodeViaRust } from "./adapters/chromahash.ts";
+import { ensurePins } from "./corpus.ts";
 import { gamutToSrgbReference } from "./gamut.ts";
 import { loadImage } from "./image-loader.ts";
 import { computeAllMetrics, setScoringConfig } from "./metrics.ts";
 import { ensureIqaAvailable } from "./metrics/iqa.ts";
-import { ensureNaturalImages } from "./natural-images.ts";
 
 /**
- * The gated images: eight tune-split photographs spanning the corpus categories
- * the encoder is most likely to regress on — mid-key detail, a face, a night
- * scene, a saturated one, and a photograph whose measured mean chroma is ~0 so
- * its chroma AC set is identically zero (the degenerate input for any change
- * to the chroma path). The face, `portrait-african-woman-rusinga`, is the
- * dark-skin colour portrait (mean C* 16), so a chroma-path regression on skin
- * moves the gated mean (alone, it fails the ±1% gate once its own ΔE00 moves
- * by about 7%); it replaced the black-and-white `portrait-african-lady`
- * (mean C* 0), which only duplicated the achromatic input (#110). It is also
- * stored with EXIF Orientation 8, so the gate scores it upright only while the
- * loader honours the tag. All from the tune split. Content-pinned by
- * `natural-images.ts`, so this set is byte-identical on every machine.
+ * Chosen to cover what an encoder change is most likely to break: ordinary
+ * detail, a dark-skinned face stored rotated by its EXIF tag, a night scene,
+ * strong colour, and a picture with no colour at all.
  */
 const GATE_IMAGES = [
   "portrait-african-woman-rusinga",
@@ -60,9 +35,9 @@ const GATE_IMAGES = [
   "natural-hard-rock-cafe",
 ] as const;
 
-/** Quality tier the gate scores: the 32-byte default (spec §2.5 tier code 1). */
+/** The default tier. */
 const TIER = 1;
-/** Encoded length a default-tier hash must have, per the shipped v1 layout. */
+/** Encoded length of a default-tier hash. */
 const TIER_BYTES = 32;
 /** Default two-sided tolerance on mean ΔE00, in percent. */
 const DEFAULT_TOLERANCE_PCT = 1.0;
@@ -92,7 +67,7 @@ const baselinePath = path.resolve(
 
 /** Encode + decode + score every gated image at {@link TIER}. */
 async function measure(): Promise<Baseline["images"]> {
-  const paths = await ensureNaturalImages(GATE_IMAGES);
+  const paths = await ensurePins("photo", GATE_IMAGES);
   const out: Baseline["images"] = [];
   for (const filePath of paths.sort()) {
     const label = path.basename(filePath).replace(/\.[^.]+$/, "");
@@ -103,7 +78,7 @@ async function measure(): Promise<Baseline["images"]> {
       "srgb",
     );
     const { smallWidth: w, smallHeight: h, smallRgba: rgba } = input;
-    const hash = encodeViaRust(RUST_CLI, w, h, rgba, "srgb", TIER);
+    const hash = encodeViaRust(w, h, rgba, "srgb", TIER);
     if (hash.length !== TIER_BYTES) {
       throw new Error(
         [
@@ -112,7 +87,7 @@ async function measure(): Promise<Baseline["images"]> {
         ].join(" "),
       );
     }
-    const dec = decodeViaRust(RUST_CLI, hash, "srgb", w, h);
+    const dec = decodeViaRust(hash, "srgb", [w, h]);
     const { metrics } = await computeAllMetrics(
       input.metricReferenceRgba,
       input.referenceWidth,

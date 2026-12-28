@@ -140,7 +140,7 @@ fn from_bytes_accepts_every_tier_and_rejects_wrong_lengths() {
     }
 }
 
-/// The reserved bit is how v1 reserves room for a future extension: a decoder
+/// The reserved bit is how the format reserves room for a future extension: a decoder
 /// that ignored it would accept a hash written by a later format and render
 /// garbage. Neither it nor a reserved tier code was exercised here.
 #[wasm_bindgen_test]
@@ -165,7 +165,7 @@ fn from_bytes_rejects_a_malformed_header() {
     );
 
     let mut bad_version = valid.clone();
-    bad_version[0] |= 0b0000_0010; // version 3: no generation this build implements
+    bad_version[0] |= 0b0000_0010;
     assert!(
         ChromaHash::from_bytes(&bad_version).is_err(),
         "unsupported version"
@@ -181,8 +181,8 @@ fn each_tier_has_its_documented_length_and_raster() {
     let rgba: Vec<u8> = std::iter::repeat_n([128u8, 128, 128, 255], 4 * 4)
         .flatten()
         .collect();
-    let lengths = [21usize, 32, 108, 411, 1623];
-    let edges = [32u32, 32, 64, 128, 256];
+    let lengths = [21usize, 32, 108];
+    let edges = [32u32, 32, 64];
 
     for tier in 0..=MAX_TIER {
         let hash = ChromaHash::encode_with_quality(4, 4, &rgba, Gamut::Srgb, tier)

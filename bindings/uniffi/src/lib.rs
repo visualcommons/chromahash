@@ -103,7 +103,7 @@ impl From<Gamut> for CoreGamut {
 /// caller sees the same taxonomy whichever binding it went through.
 #[derive(Debug, uniffi::Error)]
 pub enum ChromaHashError {
-    /// `from_bytes` was given bytes that are not a valid v2 ChromaHash (bad
+    /// `from_bytes` was given bytes that are not a valid ChromaHash (bad
     /// version, tier, reserved bit, or a length that disagrees with the header).
     /// `reason` carries the core's precise message.
     InvalidData { reason: String },
@@ -209,7 +209,7 @@ impl ChromaHash {
         Self::encode_with_quality(w, h, rgba, gamut, DEFAULT_TIER)
     }
 
-    /// Encode at an explicit quality tier (0..=4, ordered by quality). Tier 1 is
+    /// Encode at an explicit quality tier (0..=2, ordered by quality). Tier 1 is
     /// the 32-byte default and tier 0 the 21-byte compact tier; each higher code
     /// carries more detail in a larger hash. Throws on invalid dimensions, an
     /// rgba length that disagrees with them, or a reserved tier code.
@@ -228,7 +228,7 @@ impl ChromaHash {
     }
 
     /// Reconstruct from raw hash bytes. Throws [`ChromaHashError::InvalidData`] if
-    /// `bytes` is not a valid v2 ChromaHash.
+    /// `bytes` is not a valid ChromaHash.
     #[uniffi::constructor]
     pub fn from_bytes(bytes: Bytes) -> Result<Arc<Self>, ChromaHashError> {
         let inner = CoreHash::from_bytes(&bytes).map_err(|e| ChromaHashError::InvalidData {
@@ -296,7 +296,7 @@ pub struct ImageInput {
     // every generated binding, which this change leaves byte-identical.
     pub rgba: SharedBytes,
     pub gamut: Gamut,
-    /// Quality tier (`0..=4`, ordered by quality). Defaults to the 32-byte
+    /// Quality tier (`0..=2`, ordered by quality). Defaults to the 32-byte
     /// default tier, matching [`ChromaHash::encode`] — note that the tier
     /// codes start at 0 for the *compact* tier, so an explicit 0 is the
     /// 21-byte hash.

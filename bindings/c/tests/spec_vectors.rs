@@ -211,7 +211,7 @@ fn integration_decode_capped_vectors() {
 
 #[test]
 fn from_bytes_rejects_wrong_length() {
-    // v1 self-describing validation: the header fixes the exact byte length, so
+    // Self-describing validation: the header fixes the exact byte length, so
     // any other length is InvalidData. A zeroed byte 0 is tier *0* — the 21-byte
     // compact tier, not the 32-byte default — which is why the buffers below are
     // 16 and 33 rather than a fixed 32.
@@ -359,7 +359,7 @@ fn batch_encode_rejects_a_reserved_tier() {
 /// than only the default — a `len == 32` check is true of exactly one tier and
 /// says nothing about the other four. Same for the decoded raster, where a
 /// range check wide enough to pass at every tier cannot tell them apart.
-/// The reserved bit is how v1 reserves room for a future extension: a decoder
+/// The reserved bit is how the format reserves room for a future extension: a decoder
 /// that ignored it would accept a hash written by a later format and render
 /// garbage. Neither it nor a reserved tier code was exercised through this ABI.
 #[test]
@@ -394,7 +394,7 @@ fn from_bytes_rejects_a_malformed_header() {
     reject(&reserved_tier, "reserved tier code");
 
     let mut bad_version = valid.clone();
-    bad_version[0] &= !0b0000_0111; // generation v1 (version 0)
+    bad_version[0] |= 0b0000_0001;
     reject(&bad_version, "unsupported version");
 }
 
@@ -404,8 +404,8 @@ fn each_tier_has_its_documented_length_and_raster() {
     let rgba: Vec<u8> = std::iter::repeat_n([128u8, 128, 128, 255], 4 * 4)
         .flatten()
         .collect();
-    let lengths = [21usize, 32, 108, 411, 1623];
-    let edges = [32u32, 32, 64, 128, 256];
+    let lengths = [21usize, 32, 108];
+    let edges = [32u32, 32, 64];
 
     for tier in 0..=chromahash::MAX_TIER {
         let hash = encode(4, 4, &rgba, CHROMA_HASH_GAMUT_SRGB, tier);

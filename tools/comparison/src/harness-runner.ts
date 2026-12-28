@@ -1,7 +1,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import path from "node:path";
-import type { HarnessResult, ImageInput } from "./types.ts";
 import { rgbaToDataUri } from "./image-loader.ts";
+import type { HarnessResult, ImageInput } from "./types.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const RUST_CLI = path.join(ROOT, "rust/target/release/examples/encode_stdin");

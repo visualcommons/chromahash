@@ -151,12 +151,12 @@ fn batch_encode_honors_quality() {
             .iter()
             .map(|h| h.as_bytes().len())
             .collect::<Vec<_>>(),
-        vec![21, 32, 108, 411, 1623],
+        vec![21, 32, 108],
         "the per-tier byte lengths spec §3.3 tabulates"
     );
 }
 
-/// The reserved bit is how v1 reserves room for a future extension: a decoder
+/// The reserved bit is how the format reserves room for a future extension: a decoder
 /// that ignored it would accept a hash written by a later format and render
 /// garbage. Neither it nor a reserved tier code was exercised here.
 #[test]
@@ -170,13 +170,13 @@ fn from_bytes_rejects_a_malformed_header() {
     for (what, mutate) in [
         ("reserved bit set", 0usize),
         ("reserved tier code", 1),
-        ("unsupported version (generation v1)", 2),
+        ("unsupported version", 2),
     ] {
         let mut bytes = valid.clone();
         bytes[0] = match mutate {
             0 => bytes[0] | 0b1000_0000,
             1 => (bytes[0] & !0b0011_1000) | ((MAX_TIER + 1) << 3),
-            _ => bytes[0] & !0b0000_0111,
+            _ => bytes[0] | 0b0000_0001,
         };
         assert!(
             matches!(
@@ -195,7 +195,7 @@ fn decoded_dimensions_follow_the_tier_raster() {
     let rgba: Vec<u8> = std::iter::repeat_n([128u8, 128, 128, 255], 4 * 4)
         .flatten()
         .collect();
-    let edges = [32i32, 32, 64, 128, 256];
+    let edges = [32i32, 32, 64];
     for tier in COMPACT_TIER..=MAX_TIER {
         let hash = ChromaHash::encode_with_quality(4, 4, rgba.clone().into(), Gamut::Srgb, tier)
             .expect("a valid tier must encode");
@@ -297,16 +297,14 @@ fn integration_decode_vectors() {
 fn from_bytes_rejects_wrong_length() {
     // The expected length is a function of the descriptor byte, so each buffer
     // has to carry the descriptor for the tier whose length it is claiming.
-    // Descriptor 9 = version 1, tier 1 (the 32-byte default); descriptor 1 =
-    // version 1, the compact tier, which is 21 bytes.
+    // Descriptor 8 is the 32-byte default tier, and 0 the 21-byte compact one.
     let mut default_tier = vec![0u8; 32];
-    default_tier[0] = 9;
+    default_tier[0] = 8;
     assert!(
         ChromaHash::from_bytes(default_tier.clone().into()).is_ok(),
         "from_bytes should accept a 32-byte default-tier buffer"
     );
-    let mut compact = vec![0u8; 21];
-    compact[0] = 1;
+    let compact = vec![0u8; 21];
     assert!(
         ChromaHash::from_bytes(compact.into()).is_ok(),
         "from_bytes should accept a 21-byte compact-tier buffer"

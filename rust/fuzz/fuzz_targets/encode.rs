@@ -42,8 +42,6 @@ fuzz_target!(|data: &[u8]| {
         assert_eq!(plain, hash, "encode != encode_with_quality(DEFAULT_TIER)");
     }
 
-    // Decode at a capped size: the natural raster's shape is the `decode`
-    // target's job, and a full tier-4 render would dominate the run here.
     let (w, h, rgba) = parsed.decode_capped(32, 32);
     assert!(
         w >= 1 && h >= 1 && w <= 32 && h <= 32,

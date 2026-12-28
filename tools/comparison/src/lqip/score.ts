@@ -5,27 +5,15 @@
  * judged at its natural size, and a codec picks the size and quality that suit
  * each picture among the files that fit the tier's bytes.
  *
- *   node dist/lqip/score.js --corpus photo|graphic --split tune[,tune2]|sealed4
+ *   node dist/lqip/score.js --corpus photo|graphic --split tune[,tune2][,sealed4]
  *                           --shard I/N --out FILE [--max-images N]
  */
 
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import fs from "node:fs/promises";
-import path from "node:path";
 import { parseArgs } from "node:util";
 import sharp from "sharp";
-import {
-  RUST_CLI,
-  decodeViaRust,
-  encodeViaRust,
-} from "../adapters/chromahash.ts";
-import {
-  type CorpusSet,
-  type CorpusSplit,
-  inCorpus,
-  inSplit,
-} from "../corpus.ts";
+import { decodeViaRust, encodeViaRust } from "../adapters/chromahash.ts";
+import { ensurePins, pinPath, pins } from "../corpus.ts";
 import { loadImage } from "../image-loader.ts";
 import { localFile, sealedImages } from "./draw.ts";
 import {
@@ -35,12 +23,6 @@ import {
   falseStructure,
   shrink,
 } from "./metrics.ts";
-
-const RECORD = path.resolve(
-  import.meta.dirname,
-  "../../../../experiments/large-tiers/Experiment.pkl",
-);
-const FIXTURES = path.resolve(import.meta.dirname, "../../fixtures");
 
 /** Grids the blurred colour difference is read on. */
 export const BLUR_EDGES = [16, 32, 64] as const;
@@ -52,14 +34,9 @@ const CODECS = ["webp", "avif", "jpeg"] as const;
 type Codec = (typeof CODECS)[number];
 
 export const ARMS = [
-  { name: "tier 2", tier: 2, tune: "" },
-  { name: "tier 3", tier: 3, tune: "" },
-  {
-    name: "tier 3, no coder",
-    tier: 3,
-    tune: "ac_coder=0 l1_up=26:5 c_up=9:4",
-  },
-  { name: "tier 4", tier: 4, tune: "" },
+  { name: "tier 0", tier: 0 },
+  { name: "tier 1", tier: 1 },
+  { name: "tier 2", tier: 2 },
 ] as const;
 
 export interface Scores {
@@ -102,26 +79,10 @@ function score(reference: Raster, decoded: Raster, bytes: number): Scores {
   };
 }
 
-function chromahash(reference: Raster, tier: number, tune: string): Scores {
+function chromahash(reference: Raster, tier: number): Scores {
   const { width, height, rgba } = reference;
-  const knobs = tune === "" ? undefined : tune;
-  const hash = encodeViaRust(
-    RUST_CLI,
-    width,
-    height,
-    rgba,
-    "srgb",
-    tier,
-    knobs,
-  );
-  const out = decodeViaRust(
-    RUST_CLI,
-    hash,
-    "srgb",
-    undefined,
-    undefined,
-    knobs,
-  );
+  const hash = encodeViaRust(width, height, rgba, "srgb", tier);
+  const out = decodeViaRust(hash, "srgb");
   const decoded = { rgba: out.rgba, width: out.w, height: out.h };
   return score(reference, decoded, hash.length);
 }
@@ -228,7 +189,7 @@ export async function scoreImage(
 ): Promise<ImageScores> {
   const scores: ImageScores["scores"] = {};
   for (const arm of ARMS) {
-    scores[arm.name] = chromahash(reference, arm.tier, arm.tune);
+    scores[arm.name] = chromahash(reference, arm.tier);
   }
   const longEdge = Math.max(reference.width, reference.height);
   const thumbs = new Map(
@@ -241,7 +202,6 @@ export async function scoreImage(
   for (const codec of CODECS) {
     const files = new CodecFiles(reference, codec, thumbs);
     for (const arm of ARMS) {
-      if (arm.tune !== "") continue;
       const budget = scores[arm.name]?.bytes ?? 0;
       const contender = `${codec} <= ${arm.name}`;
       const { best, bySize } = await files.best(budget);
@@ -262,39 +222,35 @@ interface ImageFile {
   name: string;
 }
 
-async function tuningFiles(
-  corpus: CorpusSet,
+/** The pictures of one kind in the named splits. */
+async function filesOf(
+  content: "photo" | "graphic",
   splits: string[],
 ): Promise<ImageFile[]> {
-  if (splits.some((s) => s !== "tune" && s !== "tune2")) {
-    throw new Error("--split takes tune, tune2 or sealed4");
+  const sets = content === "photo" ? (["photo", "kodak"] as const) : [content];
+  const files: ImageFile[] = [];
+  for (const split of splits) {
+    if (split === "sealed4") {
+      for (const d of await sealedImages()) {
+        if (d.content !== content) continue;
+        files.push({ file: localFile(d), name: `${d.kind}/${d.title}` });
+      }
+    } else if (split === "tune" || split === "tune2") {
+      for (const set of sets) {
+        const wanted = pins(set).filter((p) => p.split === split);
+        await ensurePins(
+          set,
+          wanted.map((p) => p.label),
+        );
+        for (const p of wanted) {
+          files.push({ file: pinPath(set, p), name: p.label });
+        }
+      }
+    } else {
+      throw new Error("--split takes tune, tune2 or sealed4");
+    }
   }
-  return (await fs.readdir(FIXTURES, { recursive: true }))
-    .filter((f) => /\.(png|jpg|jpeg)$/.test(f) && !f.startsWith("sealed"))
-    .map((f) => ({
-      file: path.join(FIXTURES, f),
-      name: path.basename(f).replace(/\.[^.]+$/, ""),
-    }))
-    .filter(
-      ({ name }) =>
-        inCorpus(name, corpus) &&
-        splits.some((s) => inSplit(name, s as CorpusSplit)),
-    );
-}
-
-/** The sealed images, once the experiment's record is past changing. */
-async function sealedFiles(corpus: CorpusSet): Promise<ImageFile[]> {
-  const status = execFileSync("pkl", ["eval", "-x", "status", RECORD], {
-    encoding: "utf8",
-  }).trim();
-  if (status !== "frozen" && status !== "decided") {
-    throw new Error(
-      `sealed4 may be read only once ${RECORD} is frozen; it is ${status}`,
-    );
-  }
-  return (await sealedImages())
-    .filter((d) => d.content === corpus)
-    .map((d) => ({ file: localFile(d), name: `${d.kind}/${d.title}` }));
+  return files;
 }
 
 async function main(): Promise<void> {
@@ -313,10 +269,7 @@ async function main(): Promise<void> {
     throw new Error(`--corpus ${corpus}: expected photo or graphic`);
   }
   const [shard = 0, shards = 1] = values.shard.split("/").map(Number);
-  const listed =
-    values.split === "sealed4"
-      ? await sealedFiles(corpus)
-      : await tuningFiles(corpus, values.split.split(","));
+  const listed = await filesOf(corpus, values.split.split(","));
   const files = listed
     .sort((a, b) => (a.name < b.name ? -1 : 1))
     .slice(0, values["max-images"] ? Number(values["max-images"]) : undefined)

@@ -33,14 +33,10 @@ var sink byte
 
 // rejectRustOnlyEnv fails loudly if asked for a knob only the Rust harness has.
 //
-// CHROMAHASH_TUNE overrides format constants through chromahash::Tunables,
-// which no binding exposes (verified against bindings/uniffi, bindings/c and
-// bindings/wasm) — and CHROMAHASH_OUT selects a decode output gamut this CLI
-// does not implement. Silently ignoring either is the dangerous failure: a
-// sweep would label shipped-default numbers as an ablation, and nothing
-// downstream could tell. Fail fast at the boundary instead.
+// CHROMAHASH_OUT selects a decode output gamut, which only the
+// Rust harness implements. Ignoring it would mislabel the numbers.
 func rejectRustOnlyEnv() {
-	for _, key := range []string{"CHROMAHASH_TUNE", "CHROMAHASH_OUT"} {
+	for _, key := range []string{"CHROMAHASH_OUT"} {
 		if v, ok := os.LookupEnv(key); ok && v != "" {
 			fmt.Fprintf(os.Stderr, "%s is not supported by this harness (Rust-only); refusing to report numbers that would be silently mislabelled\n", key)
 			os.Exit(1)

@@ -1,7 +1,7 @@
 import lqip from "lqip-modern";
 import sharp from "sharp";
-import type { FormatAdapter, FormatResult, ImageInput } from "../types.ts";
 import { computeAllMetrics } from "../metrics.ts";
+import type { FormatAdapter, FormatResult, ImageInput } from "../types.ts";
 
 export class LqipModernAdapter implements FormatAdapter {
   readonly name: string;

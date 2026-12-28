@@ -7,7 +7,6 @@ rust-version = "1.85"
 description = "Modern, high-quality image placeholder representation (LQIP) for professional photo management at scale"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/visualcommons/chromahash"
-homepage = "https://github.com/visualcommons/chromahash"
 documentation = "https://docs.rs/chromahash"
 readme = "README.md"
 keywords = ["image", "placeholder", "lqip", "thumbnail", "preview"]
@@ -16,13 +15,9 @@ categories = ["multimedia::images", "encoding", "compression"]
 [dependencies]
 
 [features]
-# `spec-vectors` (on by default) enables the integration golden test
-# `tests/spec_vectors.rs`, which reads ../spec/test-vectors. It's a no-op for
-# library consumers — it only gates a dev test target. cargo-mutants builds with
-# --no-default-features so it skips that target: the sweep stages only the rust/
-# crate, without the sibling spec/ dir, so the test couldn't compile there. The
-# encode/decode pipeline is pinned for the sweep by the self-contained golden
-# unit tests in src/encode.rs and src/decode.rs instead. See rust/mutants.toml.
+# Compiles the tests that read ../spec/test-vectors, and nothing else.
+# cargo-mutants turns it off, because it builds this crate without the sibling
+# spec/ directory.
 default = ["spec-vectors", "simd"]
 spec-vectors = []
 
@@ -47,76 +42,12 @@ simd = []
 # (native) or `mise run test:simd:emulated` (every target via QEMU/wasmtime).
 simd-diff-tests = ["simd"]
 
-# `bench-internals` (off by default) compiles the per-stage timing in
-# `src/encode.rs` and `src/decode.rs`, and the `bench_stages` and
-# `bench_decode_stages` examples that read it, so `mise run benchmark:stages`
-# and `mise run benchmark:decode-stages` can say where encode and decode time
-# actually go. It adds
-# no dependency and no default-build API: with the feature off the `stage!`
-# marks expand to nothing, so the shipped build contains none of it. Deliberately
-# NOT part of `full` — `full` means "test everything", and this is a measurement
-# switch with no tests of its own. It is also absent from the cargo-mutants
-# feature set (rust/.cargo/mutants.toml), so it adds no mutants to the hot path.
-bench-internals = []
-
-# `research-render` (off by default) exposes `ChromaHash::decode_at_size_tuned`
-# — a render at an arbitrary target raster rather than at (or capped below) the
-# natural one, plus the `render` subcommand of the `encode_stdin` example. The
-# renderer has always been able to do this: `render_at_size` evaluates the cosine
-# basis pointwise at whatever grid it is handed, and every public entry point
-# either uses the natural raster or takes a per-axis `min` against it. Nothing
-# could ask it to go *up*.
-#
-# It is a feature rather than plain API because the comparison harness needs it
-# to answer one question — whether the artifacts a reader sees in a placeholder
-# are the format's own reconstruction or the browser's interpolation of a 32 px
-# raster — and that question should not cost the bindings a new entry point in
-# nine languages before it has an answer. Same contract as `bench-internals`: no
-# default-build API, no dependency, no binding exposes it. If the measurement
-# says rendering at display size is worth having, it graduates to real API in
-# every language at once, which is what `AGENTS.md` requires.
-#
-# Cost is why this is not simply on: the render is `O(w·h·K)`, so a 512 px render
-# of a 32 px natural raster is ~256x the per-pixel work. See `spec/PERFORMANCE.md`.
-research-render = []
-
-# `full` turns on every feature — the default set plus the opt-in
-# `simd-diff-tests` and `research-render` — for "test everything" invocations
-# (CI and `mise run test`).
-#
-# `research-render` is in and `bench-internals` is out, on the rule stated above:
-# `full` means "test everything", and `bench-internals` has no tests of its own
-# while `research-render` does — the three agreement properties in
-# `src/decode.rs` are what make it a measurement rather than a second decoder,
-# and they are worth nothing unless CI runs them.
-full = ["spec-vectors", "simd", "simd-diff-tests", "research-render"]
+# Everything there are tests for: what CI and `mise run test` build.
+full = ["spec-vectors", "simd", "simd-diff-tests"]
 
 [[test]]
 name = "spec_vectors"
 required-features = ["spec-vectors"]
-
-# PERFORMANCE.md §12.1's byte-identical levers against the same vectors, plus a
-# differential sweep; reads ../spec/test-vectors, so it is gated the same way.
-[[test]]
-name = "accel_levers"
-required-features = ["spec-vectors"]
-
-# The sweep harness's `CHROMAHASH_TUNE` parser carries unit tests: `test = true`
-# makes a plain `cargo test` run them.
-[[example]]
-name = "encode_stdin"
-test = true
-
-[[example]]
-name = "bench_stages"
-required-features = ["bench-internals"]
-
-# Also needs `spec-vectors`: before timing anything it decodes every shared
-# decode vector through the instrumented build and requires the spec's bytes,
-# which reads the sibling spec/ dir exactly as tests/spec_vectors.rs does.
-[[example]]
-name = "bench_decode_stages"
-required-features = ["bench-internals", "spec-vectors"]
 
 [dev-dependencies]
 # Test-only: randomized property tests for the invariants the golden vectors
@@ -152,15 +83,9 @@ debug = false
 
 # Profile for the cargo-mutants sweep (see rust/.cargo/mutants.toml).
 #
-# Optimized, because the sweep re-runs the whole suite once per mutant and the
-# suite is dominated by tier-4 decodes — ~20x faster than a debug build.
-#
-# But with `overflow-checks` back on, because release silently masks arithmetic
-# that debug traps on, and that *changes which mutants are killable*. Measured:
-# the `(bitpos + i) % 8` -> `+ 8` mutants in `bitpack.rs` are caught in debug
-# (the shift panics) and survive in release, where `1u8 << 11` quietly becomes
-# `1u8 << 3`. A sweep that reports those as equivalent is measuring the build
-# profile, not the tests.
+# Optimized, because the sweep runs the whole suite once per mutant. Overflow
+# checks and debug assertions stay on, because without them some mutants change
+# nothing: a shift past the end of a byte wraps instead of panicking.
 [profile.mutants]
 inherits = "release"
 overflow-checks = true

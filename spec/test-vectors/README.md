@@ -1,58 +1,26 @@
-# ChromaHash Test Vectors
+# Golden test vectors
 
-Golden test vectors generated from the Rust reference implementation.
-Regenerate with:
+Every implementation must reproduce these exactly. The Rust core generates them:
 
 ```sh
-cargo test --manifest-path rust/Cargo.toml -- generate_test_vectors --nocapture --ignored
+cargo test --manifest-path rust/Cargo.toml -- --ignored generate_test_vectors --nocapture
 ```
 
-## Files
+Each file is a list of `{ "name", "input", "expected" }`. Byte arrays are lists
+of integers from 0 to 255.
 
-### Unit tests (wire-format v2)
+| File | Checks | Specification |
+|---|---|---|
+| `integration-encode.json` | Picture to hash and mean colour, at tiers 0 to 2 | §10 |
+| `integration-decode.json` | Hash to pixels at the natural size | §11 |
+| `integration-decode-capped.json` | Hash to pixels within a size limit | §11 |
+| `unit-validate.json` | Which byte strings are accepted, and the error for the rest | §2.6 |
+| `unit-color.json` | RGB to OKLAB and back | §4, §5 |
+| `unit-selection.json` | Which frequencies a hash stores, in order | §6 |
+| `unit-mulaw.json` | Coefficient codes | §7 |
+| `unit-aspect.json` | Aspect byte and decoded size | §8 |
+| `unit-bitpack.json` | Reading and writing bit fields | §3 |
+| `unit-cbrt.json` | The portable cube root | §12 |
 
-- `unit-color.json` — OKLAB color space transforms (RGB ↔ OKLAB)
-- `unit-mulaw.json` — µ-law companding round-trips for both format µ values
-  (MU_L/MU_ALPHA = 5, MU_C = 8), including exact-zero center codes and the
-  never-written top code's clamp-down behavior
-- `unit-selection.json` — Top-K coefficient selection per spec §6: selected
-  `(cx, cy)` pairs and `p_k` for every unique `(W, H, K)` across all 256
-  aspect bytes (replaces v0.4's `unit-dct.json` scan orders). Each `(W, H, K)`
-  appears twice — the `input` carries the `aniso`/`hv` selection weights, and
-  the two rows are the bare priority order (both zero) and the shipped order
-  (`_w` suffix, §6.2). Passing both proves an implementation's `selectionKey`
-  integer arithmetic, not just its sort
-- `unit-aspect.json` — Aspect ratio encoding/decoding and output sizes
-- `unit-bitpack.json` — Bit packing `readBits`/`writeBits` operations
-- `unit-cbrt.json` — Halley cube root accuracy
-- `unit-validate.json` — `from_bytes` accept/reject cases: version, tier,
-  reserved-bit, and length validation (spec §2.6)
-
-### Integration tests (wire-format v2)
-
-- `integration-encode.json` — Full encode: input RGBA → hash, across quality
-  every tier code 0–4 (21/32/108/411/1623 bytes no-alpha). Includes degenerate dimensions
-  (`strip_1x100`, `strip_100x1`, `solid_1x1`), gamut-corner solids,
-  wide-gamut solids (Display P3, ProPhoto), and the 16:1 aspect clamp
-  boundary.
-- `integration-decode.json` — Full decode: hash → output RGBA at the
-  natural size (long edge `32·2^renderLevel(tier)` px)
-- `integration-decode-capped.json` — Capped decode: hash + `max_width`/
-  `max_height` → output RGBA. Covers sub-natural rendering (the band-limited
-  frequency skip of spec §11.3), including the 1×N strips that rendered
-  solid white under v0.5, and caps larger than natural (no upscaling).
-
-## Schema
-
-Each JSON file contains an array of test cases. Every test case has:
-
-```json
-{
-  "name": "descriptive name",
-  "input": { ... },
-  "expected": { ... }
-}
-```
-
-All floating-point values are rounded to 15 significant digits.
-All byte arrays are represented as arrays of integers (0–255).
+Every language replays the integration files. The Rust core and
+[`validate.py`](../validate.py) check the unit files.

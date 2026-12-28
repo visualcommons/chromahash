@@ -1,7 +1,7 @@
 //! Wide-gamut → sRGB reference conversion for the comparison harness, over the
 //! `gamut` ecosystem's color primitives rather than a TypeScript reimplementation.
 //!
-//! Protocol mirrors the other stdin harnesses (`encode_stdin` / `thumbhash-stdin`):
+//! Protocol mirrors the other stdin harnesses (`encode_stdin`):
 //!
 //! ```text
 //! gamut-ref-stdin <gamut>

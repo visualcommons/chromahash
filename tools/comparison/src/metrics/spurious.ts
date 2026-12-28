@@ -1,121 +1,29 @@
 /**
- * **Spurious detail**, and its mirror **spectral deficit** — structure the
- * placeholder asserts that the original does not have, and structure the
- * original has that the placeholder drops. The second and third metrics this
- * harness computes itself; see `local.ts` for the first (ringing) and for why
- * the seven iqa-cli metrics stay in their own module.
+ * Spurious detail: structure the decode shows and the original does not have,
+ * such as ripples and stripes too faint for the ringing metric to see. Its
+ * mirror, spectral deficit, is structure the original has and the decode lost.
  *
- * ## Why ringing is not enough
+ * Both pictures are brought to one grid and transformed with a cosine
+ * transform. Where the decode has more at a frequency, the excess is spurious;
+ * where it has less, the gap is a deficit. Each score is the RMS of those, in
+ * 8-bit levels.
  *
- * Ringing measures *overshoot*: error that escapes the local `[min, max]` of the
- * reference. That makes a blur score exactly zero, which is what makes it an
- * artifact measure — but it is also a strict limit on what it can see. A ripple
- * that oscillates **inside** the reference's local range scores zero. So does a
- * broad, low-frequency wave laid across a textured region. So does a directional
- * stripe, as long as it stays within the envelope.
+ * The original is averaged down to the decode's own grid, the best a
+ * placeholder of that size could do, so a perfect small copy scores exactly 0
+ * on both. A deficit is expected: read it as what a lower spurious score cost.
+ * Neither sees detail that is present but misplaced.
  *
- * Those are exactly the artifacts a truncated-basis reconstruction produces away
- * from hard edges, and they are what a reader means by "it looks textured". This
- * metric is built to see them.
+ * The spurious part is also split by direction, named for what a viewer sees:
+ * a wave that changes along x makes vertical stripes.
  *
- * ## What it measures
- *
- * Energy the decode has at spatial frequencies the reference does not.
- *
- * Both sides are brought to one common grid, and both are transformed by the
- * same separable DCT-II — deliberately the format's own basis, so a coefficient
- * of the transform *is* a coefficient of the kind ChromaHash transmits. For each
- * frequency the excess is `max(0, |D| - |I|)`, and the score is the RMS of those
- * excesses in 8-bit sRGB levels.
- *
- * The reference side, `I`, is the reference **area-averaged onto the decode's own
- * grid**: the ideal low-pass, the best any placeholder at that raster could do.
- *
- * ## The defining property
- *
- * A decode that is exactly that ideal low-pass scores **exactly zero** — the same
- * discipline `local.ts` holds itself to, and for the same reason. `D` and `I` are
- * then the same array, every excess is `max(0, 0)`, and no tuning constant is
- * involved in getting there. A non-zero score is energy the format invented.
- *
- * Two consequences follow, and both are deliberate:
- *
- * 1. **Missing detail is free.** Where the decode has *less* energy than the
- *    reference the excess clamps to zero. That is not an oversight: a placeholder
- *    is a low-pass by design, and losing detail is what ΔE00, SSIMULACRA2 and
- *    DSSIM already charge for. This metric answers the other question.
- *
- *    That clamp is also a measurement nobody was taking, so it is now reported
- *    as its own score. **Spectral deficit** is the same comparison with the sign
- *    flipped — `max(0, |I| - |D|)`, energy the reference has that the decode
- *    lacks — and the pair is what separates *smooth but wrong* from *sharp with
- *    artifacts*. Nothing in the harness could tell those apart: ΔE00,
- *    SSIMULACRA2, Butteraugli and DSSIM are aggregate fidelity scores that
- *    charge for both at once, which is exactly why §12.3's verdict on the
- *    synthesis window came down to a single SSIMULACRA2 number and could not say
- *    what that number was reacting to. Deficit costs one subtraction per
- *    frequency on spectra this function already has, so it is computed in the
- *    same pass rather than in a module that would pay for both transforms
- *    again.
- *
- *    It is **not** a fidelity score either, for the same reason spurious is not:
- *    it is magnitude-only. A placeholder is *supposed* to have a deficit — the
- *    ideal low-pass has the largest one available at its raster — so it is read
- *    as a trade against spurious, never minimized on its own.
- * 2. **It is magnitude-only, so it is blind to phase.** A decode whose spectrum
- *    has the right magnitudes in the wrong places scores zero here and badly
- *    everywhere else. That is the correct division of labour — putting energy
- *    where the original has none is an *artifact*; putting the right amount of
- *    energy in the wrong phase is *infidelity* — but it does mean this number
- *    must never be read as a fidelity score.
- *
- * ## Orientation
- *
- * The same transform decomposes by orientation for nothing, which is worth
- * having because ChromaHash's selection order is deliberately anisotropic
- * (`aniso_oblique = 1.2` de-prioritises diagonals, `sel_hv = 0.15` prefers
- * vertical detail — `spec/README.md` §6.2). Whether that asymmetry is *visible*
- * has never been measured; these three sub-scores are how it would show up.
- *
- * Naming follows what a reader sees, not the frequency axis, because the two are
- * transposes of each other and the confusion is perennial. A basis function with
- * horizontal frequency `cx > 0` and `cy = 0` varies along x and is constant down
- * y — that is a pattern of **vertical stripes**. So:
- *
- * - `spuriousVertical`   — `cx`-dominant frequencies: vertical banding/striping.
- * - `spuriousHorizontal` — `cy`-dominant frequencies: horizontal striping.
- * - `spuriousDiagonal`   — the oblique band between them.
- *
- * The three partition the frequency plane, so
- * `spurious² = spuriousVertical² + spuriousHorizontal² + spuriousDiagonal²`
- * exactly, and `metric-selftest.ts` asserts it.
- *
- * ## Grid, and what is comparable
- *
- * The analysis runs on the decode's own raster, capped (see
- * {@link SPURIOUS_MAX_EDGE}). Two decodes at the *same* raster are directly
- * comparable — which is the case that matters, because a constants sweep holds
- * the tier fixed and varies one knob. Across different decode sizes the number
- * carries its grid with it, exactly as ringing carries its envelope radius, so
- * `spuriousGridEdge` is reported alongside the score.
- *
- * Working in gamma-encoded sRGB, per channel, matches `local.ts`: it is the space
- * the reference is stored in and the space a viewer's display receives, and it
- * keeps the two locally-measured metrics on one set of units (8-bit levels).
+ * Scores compare only on a shared grid, so the grid is reported beside them.
  */
 
 import type { LocalMetrics } from "../types.ts";
 
 /**
- * Longest edge of the analysis grid. The transform is separable, so it costs
- * `O(W·H·(W+H))` — at 256 that is ~2e7 multiply-adds per channel, which is a
- * fraction of the ~45 ms ringing already spends, and at 512 it would be eight
- * times that for frequencies no shipped tier can even represent.
- *
- * The cap only ever bites above the default tiers: the natural raster is 32 px
- * at codes 0-1, 64 at code 2 and 128 at code 3, so nothing is discarded below
- * code 4. A decode above the cap is area-averaged down first, which is convex and
- * applied identically to both sides, so the zero property survives it.
+ * Longest edge of the analysis grid, which bounds the cost. A larger decode is
+ * averaged down first, on both sides alike, so a perfect copy still scores 0.
  */
 export const SPURIOUS_MAX_EDGE = 256;
 

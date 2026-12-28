@@ -35,17 +35,13 @@
 //! either exact or set at a measured worst case over the whole input domain,
 //! not at whatever the sample happened to reach.
 
-use chromahash::{
-    COMPACT_TIER, ChromaHash, ChromaHashError, FORMAT_VERSION, Gamut, MAX_TIER, Tunables,
-};
+use chromahash::{COMPACT_TIER, ChromaHash, ChromaHashError, FORMAT_VERSION, Gamut, MAX_TIER};
 use proptest::prelude::*;
 
 // Case budgets. Two forces set these, and they pull the same way.
 //
-// A tier-4 decode rasterizes 256x256 px, so the decoding properties dominate
-// this file's runtime — at proptest's default 256 cases it took ~5 minutes in a
-// debug build. And cargo-mutants re-runs the whole suite *once per mutant*
-// (~2000 of them), so every second here is multiplied by two thousand.
+// The decoding properties dominate this file's runtime, and cargo-mutants runs
+// the whole suite once per mutant.
 //
 // These properties are about shape invariants that hold or fail across the
 // whole tier range, not about hunting rare values, so a modest sample finds
@@ -75,8 +71,8 @@ const ALPHA_TOLERANCE: i32 = 4;
 
 /// Byte lengths per tier code for an opaque image (spec §3.3). Alpha mode uses
 /// its own, shorter, table — the second row.
-const OPAQUE_LEN: [usize; 5] = [21, 32, 108, 411, 1623];
-const ALPHA_LEN: [usize; 5] = [21, 32, 103, 388, 1528];
+const OPAQUE_LEN: [usize; 3] = [21, 32, 108];
+const ALPHA_LEN: [usize; 3] = [21, 32, 103];
 
 /// A pseudo-random image from a seed, optionally forced opaque.
 ///
@@ -135,9 +131,6 @@ fn image(opaque: bool) -> impl Strategy<Value = (u32, u32, Vec<u8>)> {
 /// so sampling will not reliably land on it. Enumerate it instead: below 7 is
 /// `TooShort`, and 7 itself is *not* (it falls through to the header checks,
 /// and then fails the length check, because no tier is 7 bytes long).
-///
-/// Both entry points must agree; `from_bytes_tuned` is the sweep harness's own
-/// validator and had no test at all before.
 #[test]
 fn the_too_short_boundary_is_exact() {
     let valid = ChromaHash::encode(4, 4, &[128u8; 4 * 4 * 4], Gamut::Srgb)
@@ -156,84 +149,7 @@ fn the_too_short_boundary_is_exact() {
             expected,
             "from_bytes at {len} bytes"
         );
-        assert_eq!(
-            ChromaHash::from_bytes_tuned(bytes, &Tunables::DEFAULT),
-            expected,
-            "from_bytes_tuned at {len} bytes"
-        );
     }
-}
-
-/// Byte 0 packs four fields — version, tier, alpha flag, reserved bit — and each
-/// has its own rejection path. There are only 256 values, so enumerate them all
-/// rather than sampling: a random header lands on the reserved-bit check only
-/// after passing the version and tier checks, which is a few percent of draws.
-///
-/// Both entry points must agree, value for value and error for error.
-#[test]
-fn every_header_byte_is_classified_the_same_by_both_validators() {
-    // A real 32-byte default-tier hash, so the length check passes for any
-    // header whose tier and alpha flag imply 32 bytes.
-    let valid = ChromaHash::encode(4, 4, &[128u8; 4 * 4 * 4], Gamut::Srgb)
-        .as_bytes()
-        .to_vec();
-    assert_eq!(valid.len(), 32);
-
-    let mut seen_version = false;
-    let mut seen_tier = false;
-    let mut seen_reserved = false;
-    let mut seen_ok = false;
-
-    for b0 in 0u8..=255 {
-        let mut bytes = valid.clone();
-        bytes[0] = b0;
-
-        let plain = ChromaHash::from_bytes(&bytes);
-        let tuned = ChromaHash::from_bytes_tuned(&bytes, &Tunables::DEFAULT);
-        assert_eq!(
-            plain.as_ref().map(|h| h.as_bytes()),
-            tuned.as_ref().map(|h| h.as_bytes()),
-            "byte 0 = {b0:#04x}"
-        );
-        assert_eq!(
-            plain.as_ref().err(),
-            tuned.as_ref().err(),
-            "byte 0 = {b0:#04x}"
-        );
-
-        // And the classification is the one the format defines, in field order.
-        let version = b0 & 0b0000_0111;
-        let tier = (b0 >> 3) & 0b0000_0111;
-        let reserved = (b0 >> 7) & 1;
-        let expected = if version != FORMAT_VERSION {
-            Some(ChromaHashError::UnsupportedVersion)
-        } else if tier > MAX_TIER {
-            Some(ChromaHashError::InvalidTier)
-        } else if reserved != 0 {
-            Some(ChromaHashError::ReservedBitSet)
-        } else if tier != 1 {
-            // Only the default tier is 32 bytes; the compact tier is 21.
-            Some(ChromaHashError::LengthMismatch)
-        } else {
-            None
-        };
-        assert_eq!(
-            plain.as_ref().err().copied(),
-            expected,
-            "byte 0 = {b0:#04x}"
-        );
-
-        match expected {
-            Some(ChromaHashError::UnsupportedVersion) => seen_version = true,
-            Some(ChromaHashError::InvalidTier) => seen_tier = true,
-            Some(ChromaHashError::ReservedBitSet) => seen_reserved = true,
-            None => seen_ok = true,
-            _ => {}
-        }
-    }
-
-    // The sweep must actually reach every branch, or it proves nothing.
-    assert!(seen_version && seen_tier && seen_reserved && seen_ok);
 }
 
 /// Every error variant must render a distinct, non-empty message.
@@ -270,7 +186,7 @@ fn every_error_variant_has_its_own_message() {
 
 // ─── validation branches ─────────────────────────────────────────────────────
 //
-// `from_bytes` (and its sweep twin `from_bytes_tuned`) has six outcomes, checked
+// `from_bytes` has six outcomes, checked
 // in this order, the first failing check deciding the error:
 //
 //   1. `TooShort`           — fewer than `ceil(PREFIX_BITS / 8)` = 7 bytes;
@@ -289,9 +205,9 @@ fn every_error_variant_has_its_own_message() {
 
 /// The one length a TooShort check draws its line at: `ceil(54 / 8)`.
 const MIN_LEN: usize = 7;
-/// One past the longest hash the format defines (tier 4, opaque), so the
+/// One past the longest hash the format defines (tier 2, opaque), so the
 /// enumerations below reach a length above every valid one.
-const LEN_LIMIT: usize = 1624;
+const LEN_LIMIT: usize = 109;
 
 /// The length `(tier, alpha)` implies, read from the spec table.
 fn expected_len(tier: u8, alpha: bool) -> usize {
@@ -305,7 +221,7 @@ fn header_byte(version: u8, tier: u8, alpha: bool, reserved: bool) -> u8 {
 }
 
 /// The spec's validation order, written independently of the crate: the oracle
-/// both validators are held to.
+/// `from_bytes` is held to.
 fn classify(bytes: &[u8]) -> Result<(), ChromaHashError> {
     if bytes.len() < MIN_LEN {
         return Err(ChromaHashError::TooShort);
@@ -346,20 +262,15 @@ fn seeded_bytes(len: usize, seed: u64, b0: u8, aspect: u8) -> Vec<u8> {
     bytes
 }
 
-/// Both validators must give `expected` for `bytes`, and an `Ok` must hand back
-/// the same bytes.
-fn assert_both_validators(
+/// `from_bytes` must give `expected` for `bytes`, and an `Ok` must hand back the
+/// same bytes.
+fn assert_validates_as(
     bytes: &[u8],
     expected: Result<(), ChromaHashError>,
 ) -> Result<(), TestCaseError> {
     let plain = ChromaHash::from_bytes(bytes);
-    let tuned = ChromaHash::from_bytes_tuned(bytes, &Tunables::DEFAULT);
     prop_assert_eq!(plain.as_ref().map(|_| ()).map_err(|e| *e), expected);
-    prop_assert_eq!(tuned.as_ref().map(|_| ()).map_err(|e| *e), expected);
     if let Ok(h) = plain {
-        prop_assert_eq!(h.as_bytes(), bytes);
-    }
-    if let Ok(h) = tuned {
         prop_assert_eq!(h.as_bytes(), bytes);
     }
     Ok(())
@@ -412,7 +323,7 @@ fn assert_validated_decodes(bytes: &[u8], max_w: u32, max_h: u32) -> Result<(), 
 }
 
 /// Every byte-0 value at every length from 0 to one past the longest hash: the
-/// whole `(header, length)` domain the validators branch on, 256 × 1625 strings,
+/// whole `(header, length)` domain validation branches on, 256 × 110 strings,
 /// with no randomness. The payload bytes after byte 0 are never read by
 /// validation, so this is exhaustive over everything it can depend on.
 ///
@@ -421,7 +332,7 @@ fn assert_validated_decodes(bytes: &[u8], max_w: u32, max_h: u32) -> Result<(), 
 /// test does not.
 #[test]
 fn every_header_byte_at_every_length_is_classified() {
-    let buf = vec![0xA5u8; LEN_LIMIT];
+    let buf = [0xA5u8; LEN_LIMIT];
     let mut reached = [0usize; 6];
 
     for b0 in 0u8..=255 {
@@ -439,7 +350,7 @@ fn every_header_byte_at_every_length_is_classified() {
                 Err(ChromaHashError::LengthMismatch) => 4,
                 Ok(()) => 5,
             }] += 1;
-            if let Err(e) = assert_both_validators(&bytes, expected) {
+            if let Err(e) = assert_validates_as(&bytes, expected) {
                 panic!("byte 0 = {b0:#04x}, len {len}: {e}");
             }
         }
@@ -448,9 +359,9 @@ fn every_header_byte_at_every_length_is_classified() {
     // The counts are the format's own arithmetic, so a classifier that drifted
     // from the spec order, not just one that never reached a branch, fails here.
     // Lengths 0..7 are TooShort whatever byte 0 is (7 of them, × 256 headers);
-    // the 1618 lengths from 7 up split by header: 224 wrong versions, 12 of the
-    // remaining 32 name a reserved tier, 10 of the 20 left set the reserved bit,
-    // and each of the last 10 headers (5 tiers × 2 alpha flags) is valid at
+    // the 103 lengths from 7 up split by header: 224 wrong versions, 20 of the
+    // remaining 32 name a reserved tier, 6 of the 12 left set the reserved bit,
+    // and each of the last 6 headers (3 tiers × 2 alpha flags) is valid at
     // exactly one length.
     let tail = LEN_LIMIT + 1 - MIN_LEN;
     assert_eq!(
@@ -458,16 +369,16 @@ fn every_header_byte_at_every_length_is_classified() {
         [
             256 * MIN_LEN,
             224 * tail,
-            12 * tail,
-            10 * tail,
-            10 * (tail - 1),
-            10
+            20 * tail,
+            6 * tail,
+            6 * (tail - 1),
+            6
         ]
     );
 }
 
 /// The validated strings `every_header_byte_at_every_length_is_classified`
-/// accepts are exactly the ten (tier, alpha) table entries, and every one of
+/// accepts are exactly the six (tier, alpha) table entries, and every one of
 /// them decodes at its tier's raster. Deterministic: one per table entry, with
 /// a payload no encoder wrote, at the square aspect and both clamp extremes.
 #[test]
@@ -494,7 +405,7 @@ proptest! {
     fn too_short_is_decided_by_the_length_alone(
         bytes in prop::collection::vec(any::<u8>(), 0..MIN_LEN),
     ) {
-        assert_both_validators(&bytes, Err(ChromaHashError::TooShort))?;
+        assert_validates_as(&bytes, Err(ChromaHashError::TooShort))?;
     }
 
     /// A wrong `version` rejects before the tier, the reserved bit or the
@@ -510,10 +421,10 @@ proptest! {
         aspect in any::<u8>(),
     ) {
         let bytes = seeded_bytes(len, seed, header_byte(version, tier, alpha, reserved), aspect);
-        assert_both_validators(&bytes, Err(ChromaHashError::UnsupportedVersion))?;
+        assert_validates_as(&bytes, Err(ChromaHashError::UnsupportedVersion))?;
     }
 
-    /// A reserved tier code (5..=7) rejects before the reserved bit or the
+    /// A reserved tier code (3..=7) rejects before the reserved bit or the
     /// length is looked at.
     #[test]
     fn a_reserved_tier_wins_over_the_reserved_bit_and_the_length(
@@ -525,7 +436,7 @@ proptest! {
         aspect in any::<u8>(),
     ) {
         let bytes = seeded_bytes(len, seed, header_byte(FORMAT_VERSION, tier, alpha, reserved), aspect);
-        assert_both_validators(&bytes, Err(ChromaHashError::InvalidTier))?;
+        assert_validates_as(&bytes, Err(ChromaHashError::InvalidTier))?;
     }
 
     /// A set reserved bit rejects before the length is looked at: even a string
@@ -541,7 +452,7 @@ proptest! {
     ) {
         let len = if exact { expected_len(tier, alpha) } else { len };
         let bytes = seeded_bytes(len, seed, header_byte(FORMAT_VERSION, tier, alpha, true), aspect);
-        assert_both_validators(&bytes, Err(ChromaHashError::ReservedBitSet))?;
+        assert_validates_as(&bytes, Err(ChromaHashError::ReservedBitSet))?;
     }
 
     /// With a valid header, every length but the one `(tier, alpha)` implies is
@@ -560,11 +471,11 @@ proptest! {
         let len = if other_mode { expected_len(tier, !alpha) } else { len };
         prop_assume!(len != want);
         let bytes = seeded_bytes(len, seed, header_byte(FORMAT_VERSION, tier, alpha, false), aspect);
-        assert_both_validators(&bytes, Err(ChromaHashError::LengthMismatch))?;
+        assert_validates_as(&bytes, Err(ChromaHashError::LengthMismatch))?;
     }
 
     /// Arbitrary strings, not built around any one branch: whatever the bytes,
-    /// both validators agree with the spec's order of checks. Draws its length
+    /// validation follows the spec's order of checks. Draws its length
     /// near the table entries as often as anywhere else, so the accept path is
     /// reached by more than chance.
     #[test]
@@ -578,7 +489,7 @@ proptest! {
         aspect in any::<u8>(),
     ) {
         let bytes = seeded_bytes(len, seed, b0, aspect);
-        assert_both_validators(&bytes, classify(&bytes))?;
+        assert_validates_as(&bytes, classify(&bytes))?;
     }
 
     /// The byte length depends on the tier and the alpha mode, and on nothing
@@ -600,8 +511,8 @@ proptest! {
     ///
     /// `opaque` is a parameter, not a fixed choice: tiers 0 and 1 have the same
     /// byte length in both alpha modes (21 and 32), so a decoder that read the
-    /// alpha flag wrongly would still accept them. Only tiers 2–4 distinguish
-    /// 108/411/1623 from 103/388/1528, and only with an opaque image.
+    /// alpha flag wrongly would still accept them. Only tier 2 distinguishes
+    /// 108 from 103.
     #[test]
     fn from_bytes_round_trips_every_encode(
         opaque in any::<bool>(),
@@ -723,8 +634,7 @@ proptest! {
     }
 }
 
-// The properties above are cheap; these three decode, which at tier 4 means
-// rasterizing 256x256 px per case. Same invariants, smaller sample.
+// The properties above are cheap; these decode, so they take a smaller sample.
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(DECODING_CASES))]
 
@@ -737,7 +647,7 @@ proptest! {
         (w, h, rgba) in image(false),
         gamut in gamuts(),
         tier in COMPACT_TIER..=MAX_TIER,
-        index in 0usize..1623,
+        index in 0usize..108,
         patch in any::<u8>(),
     ) {
         let mut bytes = ChromaHash::encode_with_quality(w, h, &rgba, gamut, tier).as_bytes().to_vec();
@@ -811,54 +721,6 @@ proptest! {
         }
     }
 
-    /// `from_bytes_tuned` is the sweep harness's own validator: it takes the
-    /// `Tunables` the runner encoded with, because a sweep that resizes the AC
-    /// layout produces a legitimately different length. At `Tunables::DEFAULT`
-    /// it must agree with `from_bytes` exactly — same accept set, same error.
-    ///
-    /// Nothing exercised it before, so a sweep could have been validating
-    /// against a broken check and silently discarding good candidates.
-    #[test]
-    fn from_bytes_tuned_agrees_with_from_bytes_at_the_default(
-        opaque in any::<bool>(),
-        tier in COMPACT_TIER..=MAX_TIER,
-        seed in any::<u64>(),
-        // Drive byte 0 directly rather than hoping a random index lands on it:
-        // the version, tier, alpha and reserved fields all live there, and each
-        // is a separate rejection path.
-        header in any::<u8>(),
-        touch_header in any::<bool>(),
-        // `None` keeps the full hash — without it every tier above 1 (108 bytes
-        // and up) would always be truncated below its valid length by the range
-        // below, and the paths that only run on a *valid* hash would never be
-        // reached at all.
-        keep in prop_oneof![Just(None), (0usize..=40).prop_map(Some)],
-        patch in any::<u8>(),
-        index in 0usize..1623,
-    ) {
-        let (w, h, rgba) = deterministic_image(seed, opaque);
-        let mut bytes = ChromaHash::encode_with_quality(w, h, &rgba, Gamut::Srgb, tier)
-            .as_bytes()
-            .to_vec();
-        if touch_header {
-            bytes[0] = header;
-        } else {
-            let i = index % bytes.len();
-            bytes[i] = patch;
-        }
-        if let Some(keep) = keep {
-            bytes.truncate(keep.min(bytes.len()));
-        }
-
-        // Compare the whole `Result`, error variant included: the two differ
-        // meaningfully when they reject for *different reasons*, and mapping to
-        // the Ok payload alone would hide that.
-        let plain = ChromaHash::from_bytes(&bytes).map(|h| h.as_bytes().to_vec());
-        let tuned = ChromaHash::from_bytes_tuned(&bytes, &Tunables::DEFAULT)
-            .map(|h| h.as_bytes().to_vec());
-        prop_assert_eq!(plain, tuned);
-    }
-
     /// Encoding and decoding are pure: the same input always gives the same
     /// bytes, and the same bytes always give the same pixels.
     #[test]
@@ -872,95 +734,4 @@ proptest! {
         prop_assert_eq!(a.as_bytes(), b.as_bytes());
         prop_assert_eq!(a.decode(), b.decode());
     }
-
-    /// Register D1's validity design with the entropy coder on
-    /// (`Tunables::ac_coder`, plain and adaptive): the code is total, so a byte string that
-    /// validates decodes, and validation is exactly the shipped validator's.
-    ///
-    /// The strings are random, not perturbed encodes: a valid header and the
-    /// header-implied length are drawn on purpose (most random strings fail
-    /// the length check and prove nothing about the decoder), with a random
-    /// header byte and a wrong length mixed in for the rejection paths.
-    #[test]
-    fn with_the_coder_on_anything_from_bytes_accepts_decodes(
-        tier in 2u8..=MAX_TIER,
-        alpha in any::<bool>(),
-        aspect in any::<u8>(),
-        payload_seed in any::<u64>(),
-        header in prop_oneof![Just(None), any::<u8>().prop_map(Some)],
-        len_delta in prop_oneof![Just(0isize), -3isize..=3],
-        mode in 1u32..=2,
-    ) {
-        let t = coded_tunables(mode);
-        let len = if alpha { ALPHA_LEN } else { OPAQUE_LEN }[tier as usize];
-        let len = (len as isize + len_delta).max(0) as usize;
-        let mut state = payload_seed | 1;
-        let mut bytes: Vec<u8> = (0..len)
-            .map(|_| {
-                state ^= state << 13;
-                state ^= state >> 7;
-                state ^= state << 17;
-                state as u8
-            })
-            .collect();
-        if len >= 2 {
-            bytes[0] = header.unwrap_or((tier << 3) | ((alpha as u8) << 6));
-            bytes[1] = aspect;
-        }
-
-        let coded = ChromaHash::from_bytes_tuned(&bytes, &t);
-        // Every rejection is the named error the shipped validator gives the
-        // same bytes: the coded length is the shipped length.
-        let shipped = ChromaHash::from_bytes(&bytes);
-        prop_assert_eq!(coded.as_ref().err(), shipped.as_ref().err());
-        if let Ok(hash) = coded {
-            let (dw, dh, pixels) = hash.decode_tuned(&t);
-            // The tier's natural size, which the header alone fixes.
-            let (nw, nh, _) = shipped.unwrap().decode();
-            prop_assert_eq!((dw, dh), (nw, nh));
-            prop_assert_eq!(pixels.len(), (dw * dh * 4) as usize);
-            let (cw, ch, _) = hash.decode_capped_tuned(8, 8, &t);
-            prop_assert!(cw <= 8 && ch <= 8 && cw > 0 && ch > 0);
-        }
-    }
-
-    /// Coded hashes at codes 2–4 are the shipped length, validate, and decode
-    /// at the tier's size, with a bound large enough that the encoder has to
-    /// cut the stream to fit.
-    #[test]
-    fn coded_hashes_validate_and_decode_at_the_tier_size(
-        opaque in any::<bool>(),
-        tier in 2u8..=MAX_TIER,
-        seed in any::<u64>(),
-        mode in 1u32..=2,
-    ) {
-        let t = coded_tunables(mode);
-        let (w, h, rgba) = deterministic_image(seed, opaque);
-        let coded = ChromaHash::encode_tuned_quality(w, h, &rgba, Gamut::Srgb, &t, tier);
-        let shipped = ChromaHash::encode_with_quality(w, h, &rgba, Gamut::Srgb, tier);
-        prop_assert_eq!(coded.as_bytes().len(), shipped.as_bytes().len());
-        let parsed = ChromaHash::from_bytes_tuned(coded.as_bytes(), &t)
-            .map_err(|e| TestCaseError::fail(format!("rejected its own output: {e}")))?;
-        let (dw, dh, pixels) = parsed.decode_tuned(&t);
-        let (nw, nh, _) = shipped.decode();
-        prop_assert_eq!((dw, dh), (nw, nh));
-        prop_assert_eq!(pixels.len(), (dw * dh * 4) as usize);
-    }
-}
-
-/// The coder on (`mode` 1, or 2 for the adaptive form that signals a
-/// per-image choice of the coded stream or the fixed fields), with a bound of
-/// twice the shipped upper-tier counts in both alpha modes, so random content
-/// overflows the stream and the fit search runs.
-fn coded_tunables(mode: u32) -> Tunables {
-    let mut t = Tunables {
-        ac_coder: [mode; chromahash::TIER_CODES],
-        ..Tunables::DEFAULT
-    };
-    t.layout_upper.l_tiers = [(52, 5), (0, 5)];
-    t.layout_upper.c_count = 18;
-    t.layout_upper.la_tiers = [(44, 4), (0, 4)];
-    t.layout_upper.ca_count = 6;
-    t.layout_upper.a_count = 56;
-    t
 }

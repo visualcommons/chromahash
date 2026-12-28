@@ -1,389 +1,142 @@
-"""ChromaHash Format Constants
-==============================
+"""Every constant of the ChromaHash wire format.
 
-Authoritative constant definitions for the ChromaHash LQIP format.
-All implementations MUST use these exact values.
-
-Matrices are derived from Björn Ottosson's OKLAB color space. M1[sRGB]
-and M1_inv[sRGB] use Ottosson's published values directly. Other M1
-matrices are computed as M_LMS × M_XYZ[gamut], where M_LMS is derived
-from M1[sRGB] and the sRGB XYZ matrix. Run validate.py to verify.
+These are the authoritative values. `spec/validate.py` derives the matrices from
+first principles and compares every name here with the Rust and TypeScript
+sources, so a value can only change in all three places at once.
 """
 
-from dataclasses import dataclass
+from typing import NamedTuple
 
-# =========================================================================
-# Scalar Parameters (locked by the 2026-06 comparison-corpus sweep;
-# carried unchanged into wire-format v1)
-# =========================================================================
+# --- Byte 0 (spec 2.5) ---
 
-# µ-law companding parameters, per channel group (§7.3). Chroma uses a higher
-# µ because its scale range is tight (MAX_A/B_SCALE = 0.125), concentrating
-# resolution where chroma coefficients actually live.
-MU_L = 5         # Luminance AC
-MU_C = 8         # Chroma a/b AC
-MU_ALPHA = 5     # Alpha AC
+# Wire-format generation. A decoder rejects any other value.
+FORMAT_VERSION = 0
+VERSION_BITS = 3
+TIER_BITS = 3
+ALPHA_FLAG_BIT = 6
+RESERVED_FLAG_BIT = 7  # must be 0
 
-# Decode-side synthesis window (§11, EXPERIMENTS.md §12.2, §13.10, §13.15):
-# w = w_min + (1-w_min)*hann(rho)^w_exp, applied to the reconstructed AC plane,
-# one value per alpha mode and tier code, luma and chroma alike. w_min = 1.0
-# disables it. Generation v2 tapers two cells (register entry D3, as the v0.8
-# combination check kept it, spec/V0.8-DECISIONS.md "The v0.8 verdict"): code 3
-# in alpha mode and code 4 opaque. Beside the code-3 coder the opaque window
-# fails D3's own primary, and beside code 4's 5-bit alpha row it costs more
-# than δ. The decoder reads the tier and the alpha flag from the hash, so the
-# window is conditional on both. Codes 0-2 keep it off, as v1 did everywhere.
-WINDOW_W_MIN_OPAQUE = (1.0, 1.0, 1.0, 1.0, 0.7)    # w_min per tier code 0..=4, opaque
-WINDOW_W_MIN_ALPHA = (1.0, 1.0, 1.0, 0.85, 1.0)    # w_min per tier code 0..=4, alpha mode
-WINDOW_W_EXP = 1                                   # w_exp in every cell
+# --- Tiers (spec 3.5) ---
 
-# The AC coder per tier code (§3.6, register entry D1): True where the AC
-# payload is the arithmetic-coded stream (code 3), False where it is the
-# fixed-width fields.
-AC_CODED = (False, False, False, True, False)
+COMPACT_TIER = 0  # 21 bytes, rendered at the default tier's size
+DEFAULT_TIER = 1  # 32 bytes
+MAX_TIER = 2  # 108 bytes, or 103 with alpha; codes 3 to 7 are reserved
 
-# =========================================================================
-# Quantization Range Maximums (§7.1, §7.2, §12.1)
-# =========================================================================
-# Values exceeding these are clamped at encode. The chroma DC ranges are
-# sized to the union OKLAB hull of the display-output gamuts
-# (sRGB ∪ Display P3 ∪ Adobe RGB: max |a| ≈ 0.347, max |b| ≈ 0.321), so
-# wide-gamut colors are stored faithfully for rendering to a P3/Adobe
-# display (§5.1) instead of being truncated to the sRGB hull. Range beyond
-# the union hull is unreachable by any supported output and only wastes
-# precision. The AC scale maximums are sized to measured signal: across the
-# reference corpus the chroma AC scale never exceeds 0.113 (v0.5's 0.5
-# range wasted two bits of precision and caused the characteristic chroma
-# banding and desaturation).
-
-MAX_CHROMA_A = 0.35        # Max absolute OKLAB 'a' DC (sRGB∪P3∪Adobe hull max |a| ≈ 0.347)
-MAX_CHROMA_B = 0.33        # Max absolute OKLAB 'b' DC (sRGB∪P3∪Adobe hull max |b| ≈ 0.321)
-MAX_L_SCALE = 0.5          # Max luminance AC amplitude
-MAX_A_SCALE = 0.125        # Max chroma-a AC amplitude
-MAX_B_SCALE = 0.125        # Max chroma-b AC amplitude
-MAX_A_ALPHA_SCALE = 0.5    # Max alpha AC amplitude
-
-# Out-of-sRGB OKLAB values are mapped by relative-colorimetric per-channel
-# clipping in linear sRGB (§12.6) — no separate clamp constant is needed.
-
-# =========================================================================
-# Wire Format v2 — Framing (§2, §3)
-# =========================================================================
-# chromahash ships as release 0.8.0, but the on-wire format carries its own
-# generation number, independent of the package semver. This is wire-format
-# generation v2. Every framing parameter is a named constant so the encoder,
-# decoder, and this file agree without scattered literals.
-
-FORMAT_VERSION = 1      # 3-bit byte-0 version field; 1 = format v2 (0 was v1).
-#                         A decoder MUST reject any version it does not implement.
-VERSION_BITS = 3        # Width of the byte-0 version field (bits 0..3)
-TIER_BITS = 3           # Width of the byte-0 tier field (bits 3..6)
-ALPHA_FLAG_BIT = 6      # Bit position of the hasAlpha flag within byte 0
-RESERVED_FLAG_BIT = 7   # Bit position of the reserved flag (MUST be 0 in v1)
-
-# Highest valid tier code v1 defines (§2.5). Tier codes are 0..=MAX_TIER,
-# ordered by quality; codes 5..=7 remain reserved.
-MAX_TIER = 4
-# The compact tier's code (§3.1): 21 bytes, the smallest and lowest-fidelity
-# tier, rendered at DEFAULT_TIER's resolution.
-COMPACT_TIER = 0
-# The default tier's code (§3.5): exactly 32 bytes, the v0.6 footprint. Never
-# write the literal 1 for this -- the codes are ordered by quality, so a bare 0
-# default would silently select the 21-byte compact tier.
-DEFAULT_TIER = 1
-# Tier-0 natural-render long edge (px). The long edge scales to
-# BASE_LONG_EDGE << render_level(tier) (32 / 64 / 128 / 256 px).
+# Long edge of the natural render at level 0, in pixels.
 BASE_LONG_EDGE = 32
-
-# DC code bit widths (L, a, b) — identical quantization to v0.6.
-L_DC_BITS = 7
-A_DC_BITS = 7
-B_DC_BITS = 7
-# AC scale code bit widths (L, a, b).
-L_SCALE_BITS = 6
-A_SCALE_BITS = 6
-B_SCALE_BITS = 5
-# Alpha DC / scale code bit widths (present only in alpha mode).
-ALPHA_DC_BITS = 5
-ALPHA_SCALE_BITS = 4
-
-# Byte 0 (descriptor) + byte 1 (aspect) = 16 bits.
-DESCRIPTOR_BITS = 16
-# DC + scale prefix after the descriptor/aspect bytes
-# (L/a/b DC = 21 bits, L/a/b scale = 17 bits).
-DC_SCALE_BITS = (
-    L_DC_BITS + A_DC_BITS + B_DC_BITS + L_SCALE_BITS + A_SCALE_BITS + B_SCALE_BITS
-)
-# Fixed prefix before the AC payload: descriptor + aspect + DC + scales = 54 bits.
-PREFIX_BITS = DESCRIPTOR_BITS + DC_SCALE_BITS
-# Extra prefix bits present only in alpha mode (alpha DC 5 + alpha scale 4).
-ALPHA_PREFIX_BITS = ALPHA_DC_BITS + ALPHA_SCALE_BITS
-
-# =========================================================================
-# AC Layout (§3.2, §6.4)
-# =========================================================================
-# How the per-channel AC budget is split at one quality tier. v1 carries THREE
-# of these: the compact tier (LAYOUT_TC) and the default tier (LAYOUT_T0) each have
-# their own row, and codes 2..=4 scale a single base (LAYOUT_B) by 4^level — bits
-# per coefficient stay constant, so higher tiers carry MORE coefficients, not
-# finer ones. The split exists because the
-# count-vs-precision optimum moves with the budget: at 32 bytes the format is
-# better off with more, coarser coefficients (§3.2). L coefficients are written in
-# selection order through up to two precision tiers (a tier with count 0 is
-# unused). Chroma a/b each get c_count coefficients at c_bits. The la_*/ca_*
-# fields are the alpha-mode equivalents (alpha mode additionally stores alpha
-# DC 5b + scale 4b + scaled alpha AC). Which K coefficients are chosen is
-# defined in §6 (see selection.py).
-
-
-@dataclass(frozen=True)
-class AcLayout:
-    """AC bit layout: base counts and bit widths (mirrors Rust AcLayout)."""
-
-    l_tiers: tuple[tuple[int, int], tuple[int, int]]   # no-alpha L (count, bits) ×2
-    c_count: int                                       # no-alpha chroma a/b count
-    c_bits: int
-    la_tiers: tuple[tuple[int, int], tuple[int, int]]  # alpha-mode L (count, bits) ×2
-    ca_count: int                                      # alpha-mode chroma a/b count
-    ca_bits: int
-    # Alpha AC coefficient count and bit width (alpha mode only). Part of the
-    # row rather than one global: §11.3 measured the default tier wanting 28 coefficients
-    # where the compact tier's smaller budget wants 16.
-    a_count: int
-    a_bits: int
-
-
-# Layout B: the v1 upper-tier base, reached only at codes 2..=4 (DEFAULT_LAYOUT is
-# LAYOUT_T0, below). Its counts were sized so that, unscaled, they would fill exactly
-# 32 bytes in both alpha modes — the v0.6 footprint, kept as the equal-budget anchor
-# LAYOUT_T0 was measured against. It is never emitted at 32 bytes itself, since every
-# code that reaches it scales the counts by 4^level:
-#   no-alpha = 54 prefix + 26·5 L + 2·9·4 chroma                  = 256 bits
-#   alpha    = 54 + 9 + 22·4 L + 2·3·3 chroma + 28·3 alpha        = 253 bits
-# (both round up to 32 bytes). The alpha row is the §11.3 allocation, which
-# measured essentially tied for best at code 2 as well as at the default tier.
-LAYOUT_B = AcLayout(
-    l_tiers=((26, 5), (0, 5)),
-    c_count=9,
-    c_bits=4,
-    la_tiers=((22, 4), (0, 4)),
-    ca_count=3,
-    ca_bits=3,
-    a_count=28,
-    a_bits=3,
-)
-
-# Layout T0: the v1 DEFAULT-TIER layout (the shipped default at code 1). At a 32-byte
-# budget the AC payload is 202 bits, and spending it on 28 luma coefficients at
-# 4 bits plus 15 chroma at 3 beats LAYOUT_B's 26@5 / 9@4 split by 2.09% mean
-# ΔE00 on the old photographic holdout, since spent (spec/EXPERIMENTS.md §4.5,
-# §11.12; the 3.5% this
-# comment used to quote was the whole v0.7 recipe, not the layout alone):
-#   no-alpha = 54 prefix + 28·4 L + 2·15·3 chroma                 = 256 bits
-#   alpha    = 54 + 9 + 22·4 L + 2·3·3 chroma + 28·3 alpha        = 253 bits
-# The alpha row is the §11.3 allocation. The alpha channel had five AC
-# coefficients, inherited from v0.6 and never measured, and five cannot describe
-# a silhouette. Raising it to 28 and paying out of chroma — which transparent
-# regions composite away — is worth −17.10% mean ΔE00 on the alpha tune corpus,
-# where every one of its 16 images improves. That is in-sample evidence. The
-# never-tuned alpha holdout that put it at −16.2% mean ΔE00 has been retired (one
-# of its images was deleted from Wikimedia Commons), so that figure can no longer
-# be reproduced (spec/EXPERIMENTS.md §11.12). Its replacement, the sealed alpha
-# holdout v2, confirms the row out of sample at −13.66% (§13.7, register C2).
-LAYOUT_T0 = AcLayout(
-    l_tiers=((28, 4), (0, 4)),
-    c_count=15,
-    c_bits=3,
-    la_tiers=((22, 4), (0, 4)),
-    ca_count=3,
-    ca_bits=3,
-    a_count=28,
-    a_bits=3,
-)
-
-# Layout TC: the compact-tier row (tier code 0, 21 bytes).
-#   no alpha = 54 + 19·4 L + 2·6·3 chroma                          = 166 bits
-#   alpha    = 54 + 9 + 12·4 L + 2·1·3 chroma + 16·3 alpha         = 165 bits
-# Both round up to 21 bytes. The compact row wants fewer alpha coefficients than
-# the default tier (16 vs 28) because its whole budget is smaller — which is why the
-# allocation lives per row rather than as one global.
-LAYOUT_TC = AcLayout(
-    l_tiers=((19, 4), (0, 4)),
-    c_count=6,
-    c_bits=3,
-    la_tiers=((12, 4), (0, 4)),
-    ca_count=1,
-    ca_bits=3,
-    a_count=16,
-    a_bits=3,
-)
-
-# Layout T3: code 3's own row in generation v2, scaled by 16. Code 3 carries its
-# AC codes in the arithmetic-coded stream (§3.6, register entry D1), so this row
-# BOUNDS the codes the stream may carry rather than fixing their fields; the hash
-# keeps the length LAYOUT_B gives (411 / 388 bytes). Opaque: three times
-# LAYOUT_B's counts at its widths. Alpha: three times register entry D6's row
-# A20@5 L18@4 C3@3, at its widths.
-LAYOUT_T3 = AcLayout(
-    l_tiers=((78, 5), (0, 5)),
-    c_count=27,
-    c_bits=4,
-    la_tiers=((54, 4), (0, 4)),
-    ca_count=9,
-    ca_bits=3,
-    a_count=60,
-    a_bits=5,
-)
-
-# Layout T4: code 4's own row in generation v2, scaled by 64. Opaque, LAYOUT_B.
-# Alpha, register entry D6's A16@5 L23@4 C3@3: a 5-bit alpha field at the same
-# 190 bits per base row, so the length is LAYOUT_B's (1623 / 1528 bytes).
-#   alpha = 54 + 9 + 64·(23·4 + 2·3·3 + 16·5) = 12223 bits → 1528 bytes
-LAYOUT_T4 = AcLayout(
-    l_tiers=((26, 5), (0, 5)),
-    c_count=9,
-    c_bits=4,
-    la_tiers=((23, 4), (0, 4)),
-    ca_count=3,
-    ca_bits=3,
-    a_count=16,
-    a_bits=5,
-)
-
-# The shipped default layouts (Tunables::DEFAULT in the Rust reference): codes
-# 0, 1, 3 and 4 each have their own row, and code 2 scales LAYOUT_B by 4.
-DEFAULT_LAYOUT = LAYOUT_T0
-DEFAULT_LAYOUT_UPPER = LAYOUT_B
-DEFAULT_LAYOUT_COMPACT = LAYOUT_TC
-DEFAULT_LAYOUT_T3 = LAYOUT_T3
-DEFAULT_LAYOUT_T4 = LAYOUT_T4
-
-
-def is_valid_tier(tier: int) -> bool:
-    """Is `tier` a code this format defines? 0..=MAX_TIER; 5..=7 stay reserved."""
-    return tier <= MAX_TIER
 
 
 def render_level(tier: int) -> int:
-    """Quality ordinal of a tier code: how many times the natural render size
-    doubles, and the exponent behind the 4^level coefficient scaling.
-
-    The compact tier renders at the default tier's size, so codes 0 and 1 share
-    level 0 and every higher code is one level above its predecessor."""
+    """How many times the natural render size doubles at a tier. The compact
+    tier renders at the default tier's size, so codes 0 and 1 share level 0."""
     return max(0, tier - 1)
 
 
-def tier_layout(tier: int) -> AcLayout:
-    """The shipped layout governing a tier code. Per spec §3.2 (v2).
+# --- Header fields (spec 3.1) ---
 
-    Five rows: the compact tier, the default tier, code 2's base, and the rows
-    of codes 3 and 4. At a coded tier (AC_CODED) the row bounds the stream."""
-    if tier == COMPACT_TIER:
-        return DEFAULT_LAYOUT_COMPACT
-    if tier == DEFAULT_TIER:
-        return DEFAULT_LAYOUT
-    if tier == 3:
-        return DEFAULT_LAYOUT_T3
-    return DEFAULT_LAYOUT_T4 if tier == 4 else DEFAULT_LAYOUT_UPPER
+DESCRIPTOR_BITS = 16  # descriptor byte and aspect byte
+L_DC_BITS = 7
+A_DC_BITS = 7
+B_DC_BITS = 7
+L_SCALE_BITS = 6
+A_SCALE_BITS = 6
+B_SCALE_BITS = 5
+# Present only with alpha.
+ALPHA_DC_BITS = 5
+ALPHA_SCALE_BITS = 4
 
+# Everything before the alpha fields and the AC codes.
+PREFIX_BITS = (
+    DESCRIPTOR_BITS
+    + L_DC_BITS
+    + A_DC_BITS
+    + B_DC_BITS
+    + L_SCALE_BITS
+    + A_SCALE_BITS
+    + B_SCALE_BITS
+)
 
-def length_layout(tier: int) -> AcLayout:
-    """The fixed-width row a tier code's byte length is computed from (§3.5):
-    the tier's own row at codes 0 and 1, and LAYOUT_B at codes 2..=4. Every
-    generation-v2 row at codes 3 and 4 has LAYOUT_B's length, and a coded
-    tier's row only bounds its stream, so this is the length formula's row."""
-    return tier_layout(tier) if tier <= DEFAULT_TIER else LAYOUT_B
+# --- Ranges (spec 7.1, 7.2) ---
 
-# =========================================================================
-# Selection weights (§6.2)
-# =========================================================================
-# The transmission order is the candidate frequencies sorted by
-#   priority · (1 + ANISO_OBLIQUE·sin²2θ) · (1 + SEL_HV·cos2θ)
-# — human contrast sensitivity is lower on the diagonals, so the budget buys
-# axis-aligned detail first, and SEL_HV > 0 favours vertical detail over
-# horizontal. Both ride as Q12 integers so the comparison is exact (see
-# selection.py); SEL_HV deliberately breaks the portrait/landscape symmetry the
-# unweighted order has.
-ANISO_OBLIQUE = 1.2
-SEL_HV = 0.15
-# Fixed-point shift the order is defined on.
+# The chroma DC ranges reach the OKLAB hull of sRGB, Display P3 and Adobe RGB
+# together, so wide-gamut colours are not cut short.
+MAX_CHROMA_A = 0.35
+MAX_CHROMA_B = 0.33
+# Largest AC scale each scale field can hold.
+MAX_L_SCALE = 0.5
+MAX_C_SCALE = 0.125
+MAX_ALPHA_SCALE = 0.5
+
+# --- Mu-law (spec 7.3) ---
+
+MU_L = 5  # luma and alpha
+MU_C = 8  # chroma
+
+# --- Selection order (spec 6.2) ---
+
+# Weights in Q12: 1.2 against diagonals, and 0.15 against `cx`, which puts
+# top-to-bottom changes before left-to-right ones.
 SEL_Q = 12
-SEL_ONE = 1 << SEL_Q
+SEL_ANISO_Q12 = 4915
+SEL_HV_Q12 = 614
+
+# --- AC layouts (spec 3.2) ---
 
 
+class AcField(NamedTuple):
+    """How many AC codes a channel has, and how many bits each takes."""
 
-@dataclass(frozen=True)
-class AcShape:
-    """Per-channel AC counts/bit-widths resolved for one (alpha mode, tier).
-
-    The AcLayout passed in describes the tier's base counts; a tier scales every
-    coefficient COUNT by 4^render_level(tier) while bit widths stay fixed.
-    """
-
-    l_tiers: tuple[tuple[int, int], tuple[int, int]]   # L precision tiers (count, bits)
-    c_count: int                                       # chroma a/b count (each channel)
-    c_bits: int
-    alpha_ac_count: int                                # 0 when not in alpha mode
-    alpha_ac_bits: int                                 # bits per alpha AC coefficient
-
-    def l_count(self) -> int:
-        """Total L coefficient count across both precision tiers."""
-        return self.l_tiers[0][0] + self.l_tiers[1][0]
+    count: int
+    bits: int
 
 
-def tier_count_scale(tier: int) -> int:
-    """4^level — the count multiplier for a tier code (1, 4, 16, 64; 1 for the
-    compact tier, which shares the default tier's render level)."""
-    return 1 << (2 * render_level(tier))
+class AcLayout(NamedTuple):
+    """The AC codes of one hash. `c` applies to each of the two chroma channels."""
+
+    l: AcField
+    c: AcField
+    alpha: AcField
 
 
-def ac_shape(layout: AcLayout, has_alpha: bool, tier: int) -> AcShape:
-    """Resolve the base layout for a (alpha mode, tier): pick the alpha or
-    no-alpha base counts, then scale every count by 4^level."""
-    s = tier_count_scale(tier)
-    if has_alpha:
-        return AcShape(
-            l_tiers=(
-                (layout.la_tiers[0][0] * s, layout.la_tiers[0][1]),
-                (layout.la_tiers[1][0] * s, layout.la_tiers[1][1]),
-            ),
-            c_count=layout.ca_count * s,
-            c_bits=layout.ca_bits,
-            alpha_ac_count=layout.a_count * s,
-            alpha_ac_bits=layout.a_bits,
-        )
-    return AcShape(
-        l_tiers=(
-            (layout.l_tiers[0][0] * s, layout.l_tiers[0][1]),
-            (layout.l_tiers[1][0] * s, layout.l_tiers[1][1]),
-        ),
-        c_count=layout.c_count * s,
-        c_bits=layout.c_bits,
-        alpha_ac_count=0,
-        alpha_ac_bits=layout.a_bits,
-    )
+# By tier, opaque first and then with alpha.
+LAYOUTS = (
+    (
+        AcLayout(AcField(19, 4), AcField(6, 3), AcField(0, 3)),
+        AcLayout(AcField(12, 4), AcField(1, 3), AcField(16, 3)),
+    ),
+    (
+        AcLayout(AcField(28, 4), AcField(15, 3), AcField(0, 3)),
+        AcLayout(AcField(22, 4), AcField(3, 3), AcField(28, 3)),
+    ),
+    (
+        AcLayout(AcField(104, 5), AcField(36, 4), AcField(0, 3)),
+        AcLayout(AcField(88, 4), AcField(12, 3), AcField(112, 3)),
+    ),
+)
 
 
-def ac_payload_bits(shape: AcShape) -> int:
-    """AC payload bits for a resolved shape: L tiers + both chroma channels +
-    alpha AC. Excludes the prefix and the alpha DC/scale (see body_len_bytes)."""
-    l_bits = sum(n * b for (n, b) in shape.l_tiers)
+def ac_layout(has_alpha: bool, tier: int) -> AcLayout:
+    """The AC layout of a valid tier."""
+    return LAYOUTS[tier][has_alpha]
+
+
+def body_bits(has_alpha: bool, tier: int) -> int:
+    """Bits a hash uses, before rounding up to whole bytes."""
+    layout = ac_layout(has_alpha, tier)
+    alpha_header = ALPHA_DC_BITS + ALPHA_SCALE_BITS if has_alpha else 0
     return (
-        l_bits
-        + 2 * shape.c_count * shape.c_bits
-        + shape.alpha_ac_count * shape.alpha_ac_bits
+        PREFIX_BITS
+        + alpha_header
+        + layout.l.count * layout.l.bits
+        + 2 * layout.c.count * layout.c.bits
+        + layout.alpha.count * layout.alpha.bits
     )
 
 
-def body_len_bytes(layout: AcLayout, has_alpha: bool, tier: int) -> int:
-    """Total encoded length in bytes for a (layout, alpha mode, tier): the fixed
-    prefix (+ alpha DC/scale in alpha mode) plus the AC payload, rounded up to a
-    whole number of bytes. The deterministic length a decoder recomputes to
-    validate a hash."""
-    bits = PREFIX_BITS + ac_payload_bits(ac_shape(layout, has_alpha, tier))
-    if has_alpha:
-        bits += ALPHA_PREFIX_BITS
-    return (bits + 7) // 8
+def body_len_bytes(has_alpha: bool, tier: int) -> int:
+    """Length in bytes of a hash. The last byte's spare bits are 0."""
+    return (body_bits(has_alpha, tier) + 7) // 8
+
 
 # =========================================================================
 # OKLAB Core Matrices (Björn Ottosson)

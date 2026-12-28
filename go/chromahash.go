@@ -33,7 +33,7 @@ const (
 	// compact tier.
 	DefaultTier uint8 = 1
 	// MaxTier is the highest valid tier code.
-	MaxTier uint8 = 4
+	MaxTier uint8 = 2
 )
 
 // abiTierCodes returns the tier codes as the linked C ABI exports them.
@@ -124,7 +124,7 @@ func readHash(handle *C.ChromaHash) ChromaHash {
 	return out
 }
 
-// ErrInvalidHash is returned by FromBytes for bytes that are not a valid v2
+// ErrInvalidHash is returned by FromBytes for bytes that are not a valid
 // ChromaHash: an unsupported version, a reserved tier code, a set reserved bit,
 // or a length that disagrees with the self-describing header.
 var ErrInvalidHash = errors.New("chromahash: not a valid ChromaHash")

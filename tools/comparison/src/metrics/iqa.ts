@@ -30,7 +30,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import sharp from "sharp";
-import { defaultJobs, Semaphore } from "../pool.ts";
+import { Semaphore, defaultJobs } from "../pool.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -137,27 +137,13 @@ export function ensureIqaAvailable(): void {
 }
 
 /**
- * The `iqa-cli --version` banner every committed result and the metric
- * reference test are held to. The version `mise run install:iqa` and
- * `ci-comparison.yml` install; bump all three together, re-record the results,
- * and re-record the golden pair (`metric-reference-test.ts --update`).
+ * The version every score comes from. `mise run install:iqa` and
+ * `ci-comparison.yml` install it: change all three together, then record the
+ * reference pair again (`metric-reference-test.ts --update`).
  */
 export const PINNED_IQA_CLI = "iqa-cli 1.2.1";
 
-/**
- * The `iqa-cli --version` banner {@link ensureIqaAvailable} captured, for a
- * result's provenance. "unknown" until that has run.
- */
-export function iqaVersionBanner(): string {
-  return iqaVersion;
-}
-
-/**
- * Whether the metric cache is consulted and written. `CHROMAHASH_METRIC_CACHE=off`
- * turns it off for a run that must score every pair afresh: a determinism check
- * whose second run is served from the first run's cache compares the cache with
- * itself.
- */
+/** `CHROMAHASH_METRIC_CACHE=off` scores every pair afresh. */
 const cacheEnabled = process.env.CHROMAHASH_METRIC_CACHE !== "off";
 
 /**
@@ -192,7 +178,7 @@ type IqaJson = Record<string, number | null>;
 
 /**
  * Content-addressed metric memo cache. iqa-cli at display resolution dominates
- * a run's wall clock (and sweeps re-score unchanged pairs constantly); results
+ * a run's wall clock; results
  * are pure functions of the two pixel buffers, so cache them by content hash.
  * Lives under output/.metric-cache/ (gitignored with the rest of output/).
  */

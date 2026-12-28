@@ -4,7 +4,7 @@ import type {
   RdJson,
   RdPointJson,
 } from "../types.ts";
-import { RD_ANCHOR_GRACE, RD_ANCHORS, type RdVariant } from "./lineup.ts";
+import { RD_ANCHORS, RD_ANCHOR_GRACE, type RdVariant } from "./lineup.ts";
 
 /** The slice of a processed image entry the R-D aggregation needs. */
 interface RdEntryLike {

@@ -1,7 +1,7 @@
 import { rgbaToThumbHash, thumbHashToRGBA } from "thumbhash";
-import type { FormatAdapter, FormatResult, ImageInput } from "../types.ts";
 import { rgbaToDataUri } from "../image-loader.ts";
 import { computeAllMetrics } from "../metrics.ts";
+import type { FormatAdapter, FormatResult, ImageInput } from "../types.ts";
 
 export class ThumbHashAdapter implements FormatAdapter {
   readonly name = "ThumbHash";

@@ -1,5 +1,5 @@
-import path from "node:path";
 import fs from "node:fs/promises";
+import path from "node:path";
 import sharp from "sharp";
 
 const FIXTURES_DIR = path.resolve(import.meta.dirname, "../fixtures/synthetic");

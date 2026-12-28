@@ -1,11 +1,11 @@
 import { blurhashToCssGradientString } from "@unpic/placeholder";
 import { decode, encode } from "blurhash";
-import type { FormatAdapter, FormatResult, ImageInput } from "../types.ts";
 import { ALPHA_BACKDROP, computeAllMetrics } from "../metrics.ts";
 import {
   type GradientCellColor,
   rasterizeUnpicGradients,
 } from "../rasterize-gradients.ts";
+import type { FormatAdapter, FormatResult, ImageInput } from "../types.ts";
 
 /** Gradient grid `blurhashToCssGradientString` decodes to (its defaults). */
 const GRADIENT_COLS = 4;

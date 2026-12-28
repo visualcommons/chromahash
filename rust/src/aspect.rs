@@ -1,7 +1,7 @@
 use crate::constants::BASE_LONG_EDGE;
 use crate::math_utils::{portable_ln, portable_pow, round_half_away_from_zero};
 
-/// Encode aspect ratio as a single byte. Per spec §8.1 (v0.3).
+/// Encode aspect ratio as a single byte. Per spec §8.1.
 pub fn encode_aspect(w: u32, h: u32) -> u8 {
     let ratio = w as f64 / h as f64;
     let raw = (portable_ln(ratio) / portable_ln(2.0) + 4.0) / 8.0 * 255.0;
@@ -9,7 +9,7 @@ pub fn encode_aspect(w: u32, h: u32) -> u8 {
     byte.clamp(0, 255) as u8
 }
 
-/// Decode aspect ratio from byte. Per spec §8.1 (v0.3).
+/// Decode aspect ratio from byte. Per spec §8.1.
 pub fn decode_aspect(byte: u8) -> f64 {
     portable_pow(2.0, byte as f64 / 255.0 * 8.0 - 4.0)
 }
@@ -30,14 +30,13 @@ fn base_output_size(byte: u8) -> (u32, u32) {
 
 /// Decode the natural output size for an aspect byte at a given `tier` code.
 /// The base size is scaled by a power of two — `(w << level, h << level)` — so
-/// the long edge is `32 · 2^level` (32 / 64 / 128 / 256 px). Per spec §8.2 (v1).
+/// the long edge is `32 · 2^level` (32 or 64 px). Per spec §8.2.
 ///
-/// The shift is on the tier's *render level*, not its code: the compact tier is
-/// code 0 and renders at the default tier's size, so shifting by the code would give it a
-/// 512 px render — the opposite of what it is for.
+/// The shift is the tier's *render level*, not its code: tiers 0 and 1 both
+/// render at 32 px.
 ///
 /// Scaling the *already-rounded* base size by a bit shift (rather than
-/// re-rounding `32 · 2^tier / ratio`) is mandatory: the two disagree
+/// re-rounding `32 · 2^level / ratio`) is mandatory: the two disagree
 /// (`round(64/3) = 21` vs `round(32/3) << 1 = 22`), and the encoder and decoder
 /// MUST derive identical grids or the reconstruction desynchronizes.
 pub fn decode_output_size(byte: u8, tier: u8) -> (u32, u32) {
@@ -53,10 +52,7 @@ mod tests {
     /// and `ratio >= 1.0` disagree, in `base_output_size` or in
     /// `decode_output_size`.
     ///
-    /// This is the evidence for the two `>`/`>=` exclusions in
-    /// `rust/.cargo/mutants.toml`: without it they are just an assertion that
-    /// the mutants are equivalent, which is exactly the kind of unchecked claim
-    /// the exclusion list is supposed to avoid.
+    /// `rust/.cargo/mutants.toml` excludes that mutant on the strength of this.
     #[test]
     fn no_aspect_byte_decodes_to_exactly_one() {
         for byte in 0u8..=255 {
@@ -101,14 +97,14 @@ mod tests {
 
     #[test]
     fn extreme_4_1() {
-        // 4:1 no longer maps to 255 — that's reserved for 16:1 in v0.3
+        // 4:1 no longer maps to 255 — that's reserved for 16:1
         let byte = encode_aspect(4, 1);
         assert_eq!(byte, 191);
     }
 
     #[test]
     fn extreme_1_4() {
-        // 1:4 no longer maps to 0 — that's reserved for 1:16 in v0.3
+        // 1:4 no longer maps to 0 — that's reserved for 1:16
         let byte = encode_aspect(1, 4);
         assert_eq!(byte, 64);
     }

@@ -1,4 +1,4 @@
-import { computeAllMetrics, type MetricScores } from "../metrics.ts";
+import { type MetricScores, computeAllMetrics } from "../metrics.ts";
 
 /**
  * Long-edge candidates swept per byte budget. Codecs trade resolution against

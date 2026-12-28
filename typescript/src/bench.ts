@@ -19,14 +19,11 @@ export const sink = { acc: 0 };
 /**
  * Fail loudly if asked for a knob only the Rust harness has.
  *
- * `CHROMAHASH_TUNE` overrides format constants through `chromahash::Tunables`,
- * which no binding exposes; `CHROMAHASH_OUT` selects a decode output gamut
- * these CLIs do not implement. Ignoring either silently is the dangerous
- * failure: a sweep would label shipped-default numbers as an ablation and
- * nothing downstream could tell.
+ * `CHROMAHASH_OUT` selects a decode output gamut, which only the
+ * Rust harness implements. Ignoring it would mislabel the numbers.
  */
 export function rejectRustOnlyEnv(): void {
-  for (const key of ["CHROMAHASH_TUNE", "CHROMAHASH_OUT"]) {
+  for (const key of ["CHROMAHASH_OUT"]) {
     if (process.env[key]) {
       process.stderr.write(
         `${key} is not supported by this harness (Rust-only); refusing to report numbers that would be silently mislabelled\n`,

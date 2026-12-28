@@ -1,6 +1,3 @@
-import type { CorpusSplit, CorpusTier } from "./corpus.ts";
-import type { PairedComparison } from "./paired.ts";
-
 /** Represents a loaded and downscaled image ready for encoding. */
 export interface ImageInput {
   /** Original file path. */
@@ -141,23 +138,6 @@ export interface LocalMetrics {
    */
   spuriousGridEdge: number | null;
 }
-
-/** All-null local metrics — for CSS-only formats and skipped computations. */
-export const NULL_LOCAL_METRICS: LocalMetrics = {
-  alphaMae: null,
-  ringing: null,
-  ringingLuma: null,
-  ringingChroma: null,
-  ringArea: null,
-  ringP99: null,
-  ringWindowRadius: null,
-  spurious: null,
-  spuriousVertical: null,
-  spuriousHorizontal: null,
-  spuriousDiagonal: null,
-  deficit: null,
-  spuriousGridEdge: null,
-};
 
 /**
  * The size a format *declares* — what a consumer could reserve layout for from
@@ -317,10 +297,7 @@ export interface FormatStat {
    * The scale both artifact metrics were measured at: the ringing envelope
    * radius and the spurious analysis grid, in reference pixels and samples.
    *
-   * Rendered beside them because neither is comparable across decode sizes, and
-   * without this the caveat was invisible — a reader saw one column and no
-   * reason to doubt it. `spec/EXPERIMENTS.md` §12.4 records a conclusion drawn
-   * and withdrawn on exactly that mistake.
+   * Shown beside them because neither compares across decode sizes.
    */
   artifactScale: string | null;
   /** 90th-percentile ringing — the images where artifacts actually bite. */
@@ -394,10 +371,8 @@ export interface ImplementationJson {
 export interface ComparisonImageJson {
   name: string;
   category: ImageCategory;
-  /** Corpus split (see corpus.ts) so downstream tools never re-derive it. */
-  split: CorpusSplit;
   /** Real content or a generated capability fixture (see corpus.ts). */
-  tier: CorpusTier;
+  real: boolean;
   originalWidth: number;
   originalHeight: number;
   /** Relative path to the standalone original (display-sized) image. */
@@ -487,43 +462,11 @@ export interface ComparisonJson {
   formats: string[];
   /** Language implementation names, in report order. */
   languages: string[];
-  /**
-   * Summary statistics: photographic images (primary), all images, and the
-   * corpus splits (see corpus.ts). `tune2` is the spent photographic holdout
-   * #76 retired, and the seven surviving cut-outs of the alpha one (#93);
-   * `holdout` is the graphics one, and holds no photograph. The sealed
-   * holdout2 is never scored by the report.
-   */
-  summary: {
-    naturalAndRealistic: FormatStat[];
-    all: FormatStat[];
-    tune: FormatStat[];
-    tune2: FormatStat[];
-    holdout: FormatStat[];
-  };
+  /** Summary statistics over the photographs, and over every image. */
+  summary: { naturalAndRealistic: FormatStat[]; all: FormatStat[] };
   /** Cross-language pass/fail; pass is null when harnesses were skipped. */
   crossLanguage: { language: string; pass: boolean | null }[];
   images: ComparisonImageJson[];
   /** Rate–distortion sweep (only written by `--rd` runs). */
   rd?: RdJson;
-  /** Paired version A/B deltas (only written by `--versions` runs). */
-  paired?: PairedJson;
-}
-
-/**
- * Paired per-image deltas against a released-tag baseline, over the same image
- * subsets as `summary`. Present only in `--versions` runs that include a tag —
- * see paired.ts for why version comparison needs paired statistics and the
- * cross-format report does not.
- */
-export interface PairedJson {
-  /** The released tag every candidate column is differenced against. */
-  baseline: string;
-  naturalAndRealistic: PairedComparison[];
-  all: PairedComparison[];
-  tune: PairedComparison[];
-  /** The spent photographic holdout #76 retired (see corpus.ts). */
-  tune2: PairedComparison[];
-  /** The graphics holdout: no photograph is in `holdout` since #76. */
-  holdout: PairedComparison[];
 }

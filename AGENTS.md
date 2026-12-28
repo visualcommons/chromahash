@@ -54,9 +54,13 @@ architecture and the full set of build commands, and `spec/` for the format.
   tier, reserved bits, and exact byte length, returning an error rather than
   decoding a malformed input — a hash that validates is guaranteed to decode.
   Prefer surfacing a precise error early over producing garbage downstream.
-- **Rust is the reference;** the non-Rust packages are thin bindings with no
-  native algorithm. Their tests are the shared spec-vector parity gate plus a
-  small smoke test — not a re-implementation of the Rust suite.
+- **Rust is the reference;** the other packages are thin bindings. The one
+  exception is TypeScript, which also has a decoder of its own
+  (`typescript/src/decode.ts`) for pages that skip the WebAssembly module, so a
+  decode change must land there too. Binding tests are the shared spec vectors
+  plus a small smoke test, not a copy of the Rust suite.
+- **Record experiments in Pkl,** as `experiments/<name>/Experiment.pkl`, never in
+  Markdown. Fix the pass criteria before reading the deciding data.
 - Strict **TypeScript** — no `any`. **Rust** public crates run
   `#![deny(warnings)]` once stable.
 - Tooling is managed by `mise`; cross-language and per-language tasks run via

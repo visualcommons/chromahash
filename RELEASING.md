@@ -55,7 +55,6 @@ mise run changelog
    | `typescript/package.json` |
    | `python/pyproject.toml` |
    | `csharp/src/Chromahash/Chromahash.csproj` |
-   | `tools/benchmark/pyproject.toml` |
    | `tools/comparison/package.json` |
 
 5. **Commit, tag, and push:**

@@ -160,7 +160,7 @@ func gamutFromName(_ name: String) -> Gamut {
         width: 4, height: 4, rgba: rgba, gamut: .sRGB, quality: tier
       ).hash.count)
   }
-  #expect(lengths == [21, 32, 108, 411, 1623])
+  #expect(lengths == [21, 32, 108])
   #expect(try ChromaHash.encode(width: 4, height: 4, rgba: rgba, gamut: .sRGB).hash.count == 32)
 }
 
@@ -177,7 +177,7 @@ func gamutFromName(_ name: String) -> Gamut {
     #expect(pixels.count == w * h * 4)
     edges.append(w)
   }
-  #expect(edges == [32, 32, 64, 128, 256])
+  #expect(edges == [32, 32, 64])
 }
 
 // MARK: - Invalid input
@@ -237,5 +237,5 @@ func gamutFromName(_ name: String) -> Gamut {
   #expect(ChromaHash.compactTier == 0)
   #expect(ChromaHash.compactTier < ChromaHash.defaultTier)
   #expect(ChromaHash.defaultTier < ChromaHash.maxTier)
-  #expect(ChromaHash.formatVersion == 1)
+  #expect(ChromaHash.formatVersion == 0)
 }

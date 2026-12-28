@@ -54,7 +54,7 @@ enum ChromaHashStatus
      */
     CHROMA_HASH_STATUS_INTERNAL = 4,
     /**
-     * The bytes are not a valid v2 ChromaHash (bad version, tier, reserved bit,
+     * The bytes are not a valid ChromaHash (bad version, tier, reserved bit,
      * or the length does not match the self-describing header), or an
      * argument is out of range (a quality tier above `CHROMAHASH_MAX_TIER`, or
      * a gamut no `CHROMA_HASH_GAMUT_*` constant names).
@@ -200,7 +200,7 @@ ChromaHashStatus chromahash_encode(uint32_t width,
                                    ChromaHash **out_hash);
 
 /**
- * Encode an RGBA image at an explicit quality tier (`0..=4`, ordered by
+ * Encode an RGBA image at an explicit quality tier (`0..=2`, ordered by
  * quality; `1` is the 32-byte default and `0` the 21-byte compact tier, each
  * higher code ~4× larger). Rejects an out-of-range tier, or a gamut no
  * `CHROMA_HASH_GAMUT_*` constant names, with
@@ -216,7 +216,7 @@ ChromaHashStatus chromahash_encode_with_quality(uint32_t width,
                                                 ChromaHash **out_hash);
 
 /**
- * Reconstruct a handle from a raw v2 hash of `len` bytes. The header is
+ * Reconstruct a handle from a raw hash of `len` bytes. The header is
  * self-describing, so `len` may be any tier's byte length; malformed bytes are
  * rejected with [`ChromaHashStatus::InvalidData`]. On success `*out_hash`
  * receives a new handle to free with [`chromahash_free`].

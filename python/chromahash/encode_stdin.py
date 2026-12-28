@@ -58,13 +58,10 @@ def usage() -> None:
 def reject_rust_only_env() -> None:
     """Fail loudly if asked for a knob only the Rust harness has.
 
-    CHROMAHASH_TUNE overrides format constants through chromahash::Tunables,
-    which no binding exposes; CHROMAHASH_OUT selects a decode output gamut this
-    CLI does not implement. Ignoring either silently is the dangerous failure: a
-    sweep would label shipped-default numbers as an ablation and nothing
-    downstream could tell.
+    CHROMAHASH_OUT selects a decode output gamut, which only the
+    Rust harness implements. Ignoring it would mislabel the numbers.
     """
-    for key in ("CHROMAHASH_TUNE", "CHROMAHASH_OUT"):
+    for key in ("CHROMAHASH_OUT",):
         if os.environ.get(key):
             sys.stderr.write(
                 f"{key} is not supported by this harness (Rust-only); refusing to "

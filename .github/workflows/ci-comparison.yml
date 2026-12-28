@@ -6,80 +6,22 @@ on:
     paths:
       - "tools/comparison/**"
       - "typescript/**"
-      # The R-D gate exists to catch encoder quality regressions, and the
-      # encoder is in rust/. Without this the gate never fired on the changes
-      # it was built for.
+      # The quality gate guards the encoder.
       - "rust/**"
-      # verify:benchmark checks this document against the committed perf runs,
-      # so an edit to either must run the gate.
-      - "spec/PERFORMANCE.md"
-      # EXPERIMENTS.md's tables are transcribed from sweep results by hand, and
-      # verify:experiments --strict checks them against the committed results
-      # under tools/comparison/results/ (already covered by the first filter).
-      # It is also the source verify:claims checks the files below against.
-      - "spec/EXPERIMENTS.md"
-      # The files that quote EXPERIMENTS.md figures by hand: README.md,
-      # spec/README.md, spec/RATIONALE.md, spec/V0.8-DECISIONS.md,
-      # spec/constants.py and rust/src/constants.rs. verify:claims checks each
-      # registered figure against the cell it cites, so an edit to any of them
-      # must run it. rust/** is already listed above.
-      #
-      # spec/constants.py is here for the same reason and was missed when this
-      # list was written: it restates LAYOUT_T0's holdout and alpha figures in
-      # a comment, and validate:spec compares the constants those tables
-      # declare, never the prose around them. spec/V0.8-DECISIONS.md was
-      # likewise missed when its §7.13 figure joined the register.
-      - "README.md"
-      - "spec/README.md"
-      - "spec/RATIONALE.md"
-      - "spec/V0.8-DECISIONS.md"
-      - "spec/constants.py"
       - ".github/workflows/ci-comparison.yml"
   pull_request:
     paths:
       - "tools/comparison/**"
       - "typescript/**"
-      # The R-D gate exists to catch encoder quality regressions, and the
-      # encoder is in rust/. Without this the gate never fired on the changes
-      # it was built for.
+      # The quality gate guards the encoder.
       - "rust/**"
-      # verify:benchmark checks this document against the committed perf runs,
-      # so an edit to either must run the gate.
-      - "spec/PERFORMANCE.md"
-      # EXPERIMENTS.md's tables are transcribed from sweep results by hand, and
-      # verify:experiments --strict checks them against the committed results
-      # under tools/comparison/results/ (already covered by the first filter).
-      # It is also the source verify:claims checks the files below against.
-      - "spec/EXPERIMENTS.md"
-      # The files that quote EXPERIMENTS.md figures by hand: README.md,
-      # spec/README.md, spec/RATIONALE.md, spec/V0.8-DECISIONS.md,
-      # spec/constants.py and rust/src/constants.rs. verify:claims checks each
-      # registered figure against the cell it cites, so an edit to any of them
-      # must run it. rust/** is already listed above.
-      #
-      # spec/constants.py is here for the same reason and was missed when this
-      # list was written: it restates LAYOUT_T0's holdout and alpha figures in
-      # a comment, and validate:spec compares the constants those tables
-      # declare, never the prose around them. spec/V0.8-DECISIONS.md was
-      # likewise missed when its §7.13 figure joined the register.
-      - "README.md"
-      - "spec/README.md"
-      - "spec/RATIONALE.md"
-      - "spec/V0.8-DECISIONS.md"
-      - "spec/constants.py"
       - ".github/workflows/ci-comparison.yml"
 
 jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
-      # Full history: verify:benchmark traces each committed perf run to its
-      # source state, and a squash-merged run's commit is gone — it finds the
-      # sources by digest in master's history instead, which a depth-1 clone
-      # does not have (spec/PERFORMANCE.md §0, perf/provenance.ts).
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
         with:
@@ -135,121 +77,10 @@ jobs:
       - name: Build
         run: pnpm --prefix tools/comparison run build
 
-      # Asserts the properties the harness's own metrics are built on — chiefly
-      # that a decode which is merely a low-pass of the original scores exactly
-      # zero ringing, so anything above zero is an artifact. Pure computation:
-      # no iqa-cli, no corpus, no network, under a second. Two defects that
-      # broke that property shipped past a green run once already, because the
-      # suite exercised a single upscale factor; it now sweeps the decode sizes
-      # the real lineup produces. It also asserts verify:benchmark's pass, skip
-      # and fail rules against fixture runs — the ±5%/range band and its sign
-      # rule, the recomputed load bar, the sampling floor, noisy and unstable
-      # cells, the full run as a supplement, per-host stability, provenance by
-      # source digest and the landing rule, AB/BA paired ratios, --fix's
-      # refusal — the perf driver's plan, statistics and load wait, the TS and
-      # Python source digests agreeing on HEAD (it runs python3), and the
-      # driver's absent/broken probe classification against real spawns: the
-      # gate's run below only exercises the one state the committed baseline
-      # happens to be in.
-      - name: The locally-computed metrics hold their defining properties
-        run: node tools/comparison/dist/metric-selftest.js
+      - name: Test
+        run: pnpm --prefix tools/comparison run test
 
-      # The figures README.md, spec/README.md, spec/RATIONALE.md,
-      # spec/V0.8-DECISIONS.md, spec/constants.py and rust/src/constants.rs
-      # quote from spec/EXPERIMENTS.md, each checked against the cell it
-      # cites. Reads six files and one markdown document:
-      # no sweep output, no iqa-cli, no corpus, no network. It is the gate that
-      # would have caught the six figures the 2026-09 re-baseline stranded.
-      - name: The repo's quoted figures agree with EXPERIMENTS.md
-        run: node tools/comparison/dist/verify-claims.js
-
-      # Every bound table in spec/EXPERIMENTS.md against the committed results
-      # in tools/comparison/results/, every mean, Δ%, interval and guard
-      # verdict recomputed from their per-image scores. --strict: a table whose
-      # result is missing, a result recorded from a dirty tree, by another
-      # iqa-cli or on unpinned corpus bytes, a table checking a different
-      # number of cells than asserted, or a table neither bound nor explained
-      # all fail. Reads committed files only: no sweep, no corpus, no network.
-      - name: EXPERIMENTS.md agrees with the committed sweep results
-        run: node tools/comparison/dist/verify-experiments.js --strict
-
-      # Every sweep arm sets the constants its own label names. Reads the sweep
-      # JSON only -- no corpus, no encoder, no sweep output -- so it runs here
-      # even though the sweeps themselves cannot. This is the gate for the
-      # defect class EXPERIMENTS.md §9.5 documents: an omitted knob inherits
-      # Tunables::DEFAULT, so an arm labelled with a pre-adoption constant
-      # silently measures the adopted one.
-      - name: Every sweep arm sets the constants its label names
-        run: node tools/comparison/dist/verify-sweep-labels.js
-
-      # The photographic, alpha and graphics attribution files against the pin
-      # tables that generate them. The Wikimedia Commons images under free
-      # licences require per-image attribution, and the generated files are
-      # the only place it is recorded. Reads committed files only: no corpus
-      # download, no network.
-      - name: The corpus attribution files are current
-        run: node tools/comparison/dist/corpus-licenses.js --check
-
-      # The failure path of the step above: with one file stale and another
-      # missing, `--check` must exit 1 and name both, not stop at the first,
-      # and must still report the untouched file as current. The fixtures are
-      # restored from git afterwards, whatever the outcome.
-      - name: The attribution check reports every stale or missing file
-        shell: bash
-        run: |
-          set -u
-          trap 'git checkout -- tools/comparison/fixtures' EXIT
-          alpha=tools/comparison/fixtures/alpha/LICENSES.md
-          graphic=tools/comparison/fixtures/graphic/LICENSES.md
-          echo "stale" >> "$alpha"
-          rm "$graphic"
-          status=0
-          out=$(node tools/comparison/dist/corpus-licenses.js --check 2>&1) || status=$?
-          echo "$out"
-          test "$status" -eq 1 || { echo "expected exit 1, got $status"; exit 1; }
-          # The tool prints absolute paths, so match on the repository-relative suffix.
-          grep -qF "$alpha does not match" <<<"$out" || { echo "stale $alpha not reported"; exit 1; }
-          grep -qF "$graphic is missing" <<<"$out" || { echo "missing $graphic not reported"; exit 1; }
-          grep -qF "natural/LICENSES.md is up to date" <<<"$out" || { echo "natural file not reported current"; exit 1; }
-
-      # Reads spec/PERFORMANCE.md and the committed runs under baselines/ only —
-      # no harness, no toolchain — plus git history, to trace each run's
-      # provenance by commit or by source digest.
-      #
-      # `continue-on-error` because the document still carries placeholders no
-      # committed run can fill: §2's tier-3/4 encode, §3's 128/1024 rows,
-      # §12.4's lever cells, and the prose figures bound to them, each written
-      # TBD and failed by name. §0 of PERFORMANCE.md counts them, and the gate
-      # checks that count. Every other value is checked against the committed
-      # baseline — within its range or ±5% — so this is a named list of
-      # cells from green, not a drifted document. A change that adds a
-      # baseline must have measured it on HEAD's sources; on a pull request
-      # HEAD is the merge into the current master, so a run gone stale while
-      # the PR was open fails here, before the merge.
-      #
-      # One `mise run benchmark:session` on a quiet host closes all of them;
-      # drop this line in the change that commits its runs. Swift's rows in §7
-      # and §8 are not among them: its binding needs an xcframework only
-      # `xcodebuild` can assemble, and the gate reports a target no run could
-      # reach as unavailable rather than failed — which is what makes green
-      # reachable on ubuntu-latest at all. A macOS session would commit its own
-      # baselines/hosts/<host>/ set rather than fail a spread against Linux.
-      #
-      # Until then a drifted document must not mask a rate-distortion
-      # regression: this step used to run first and take rd-gate down with it.
-      - name: PERFORMANCE.md agrees with the committed perf runs
-        continue-on-error: true
-        run: node tools/comparison/dist/verify-benchmark.js
-
-      # Build CLI harnesses (verify they compile) — the Rust toolchain is already
-      # installed above for the WASM glue build.
-
-      # Cache the installed iqa-cli binary so the vendored C++ (ssimulacra2 /
-      # butteraugli / libjxl) isn't rebuilt on every run. Keyed by version.
-      # The corpus is content-pinned, so a cache hit is verified against the same
-      # digests a fresh download would be; the key is those pin files. Without
-      # this every run re-downloaded the whole corpus from third-party hosts —
-      # which is both slow and the thing that breaks when one of them is down.
+      # The pictures are checked against their digests however they arrive.
       # Restored and saved in separate steps so that a fetch the host throttled
       # half-way still keeps what arrived, and re-running the job finishes it.
       - name: Restore the pinned corpus
@@ -259,7 +90,7 @@ jobs:
           path: |
             tools/comparison/fixtures/natural
             tools/comparison/fixtures/holdout
-          key: corpus-${{ hashFiles('tools/comparison/src/natural-images.ts', 'tools/comparison/src/holdout-images.ts') }}
+          key: corpus-${{ hashFiles('tools/comparison/fixtures/pins/photo.json', 'tools/comparison/fixtures/pins/kodak.json') }}
           restore-keys: corpus-part-
 
       - name: Fetch what is missing from the corpus
@@ -297,39 +128,15 @@ jobs:
         if: steps.cache-iqa.outputs.cache-hit != 'true'
         run: cargo install iqa-cli --locked --version 1.2.1
 
-      # Every metric but the local ones comes from this binary, and a version
-      # pin says only which binary ran. This holds its CIEDE2000 to the Sharma,
-      # Wu & Dalal (2005) pairs and its SSIMULACRA2 / Butteraugli / DSSIM to a
-      # committed golden pair, on this runner -- the check that says whether
-      # the committed results are reproducible off the machine that made them.
+      # A version pin says which iqa-cli ran; this says it still gives the
+      # published CIEDE2000 values and the scores it gave when pinned.
       - name: iqa-cli reproduces the metric reference data
         run: node tools/comparison/dist/metric-reference-test.js
 
-      - name: Build Rust harness
-        run: cargo build --manifest-path rust/Cargo.toml --features research-render --example encode_stdin
+      - name: Build the Rust command line tool
+        run: cargo build --manifest-path rust/Cargo.toml --release --example encode_stdin
 
-      # The comparison report below proves the harness still runs; it does not
-      # prove the format still performs. This gate (spec/EXPERIMENTS.md U18)
-      # encodes a handful of content-pinned corpus photos at the 32-byte default
-      # (tier code 1; EXPERIMENTS.md's old numbering calls it tier 0) and fails if
-      # mean ΔE00 has drifted from tools/comparison/baselines/rd-gate.json, so a
-      # silent rate-distortion regression cannot land unnoticed. It needs a
-      # release build — the debug encoder is the same bytes but far slower.
-      - name: Build Rust harness (release, for the R-D gate)
-        run: cargo build --manifest-path rust/Cargo.toml --release --features research-render --example encode_stdin
-
-      # Asserts that fanning the image loop across cores does not move a
-      # published number: the orchestrator runs twice over the generated
-      # synthetic corpus, once serial and once wide, and the reports must be
-      # byte-identical. It then runs one small sweep twice with the metric cache
-      # off and requires the two to agree, and to reproduce the committed
-      # results/synthesis-window.json on the two photos it scores (fetched from
-      # the pinned corpus cached above). It scores for real, so it sits after
-      # iqa-cli and the release encoder.
-      - name: A concurrent run scores identically to a serial one, and a sweep reproduces its committed result
-        run: node tools/comparison/dist/determinism-check.js
-
-      - name: R-D regression gate (default tier, code 1)
+      - name: The default tier's quality has not moved
         run: node tools/comparison/dist/rd-gate.js
 
       - uses: actions/setup-go@v5

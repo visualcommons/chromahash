@@ -1,0 +1,22 @@
+amends "../Template.pkl"
+
+question = "How long does encoding or decoding one placeholder take in each language?"
+
+status = "draft"
+
+rivals {}
+
+corpora {}
+
+metrics {
+  new {
+    name = "time per operation"
+    better = "lower"
+    measures =
+      "Nanoseconds per encode, decode or batched encode of one picture: the median over five processes of each one's fastest block, with the lowest and highest beside it."
+  }
+}
+
+statistics { method = "median and range over five processes"; resamples = 1000 }
+
+command = "mise run benchmark:session"

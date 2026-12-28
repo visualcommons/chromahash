@@ -22,7 +22,7 @@ public sealed class ChromaHash : IEquatable<ChromaHash>
     public const byte DefaultTier = 1;
 
     /// <summary>The highest valid tier code; codes 5..=7 are reserved.</summary>
-    public const byte MaxTier = 4;
+    public const byte MaxTier = 2;
 
     private readonly byte[] _hash;
 
@@ -154,7 +154,7 @@ public sealed class ChromaHash : IEquatable<ChromaHash>
     /// disagrees with the header all throw here rather than at first use.
     /// </remarks>
     /// <exception cref="ArgumentException">
-    /// <paramref name="data"/> is not a valid v2 ChromaHash.
+    /// <paramref name="data"/> is not a valid ChromaHash.
     /// </exception>
     public static ChromaHash FromBytes(byte[] data)
     {

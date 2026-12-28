@@ -6,7 +6,7 @@
  * in lightness between two pixels with little change on either side of it.
  */
 
-import { srgbToLab } from "../corpus-covariates.ts";
+import { srgbToLab } from "../lab.ts";
 import type { Raster } from "./metrics.ts";
 
 /** Lightness (L*) a step must cross. */

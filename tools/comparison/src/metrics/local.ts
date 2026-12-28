@@ -1,80 +1,18 @@
 /**
- * Metrics this harness computes itself, in-process — as opposed to the seven
- * `iqa-cli` returns (see `metrics/iqa.ts`). Kept in a separate module, and
- * behind a separate type, so the report's claim that those seven come from
- * iqa-cli stays literally true.
+ * Ringing: how far a decode leaves the range of colours the original holds
+ * nearby. The other metrics can't tell "smooth but slightly off" from "sharp
+ * with halos", and only the halos survive the blur a placeholder is shown with.
  *
- * Here: **ringing**, the overshoot measure. Its companion, **spurious detail**,
- * lives in `metrics/spurious.ts` — the two are the artifact pair, and the split
- * is deliberate: ringing sees only error that escapes the reference's local
- * range, and everything that stays inside it is the other metric's job.
+ * A plain blur averages nearby pixels, so it can't leave their range and scores
+ * exactly 0. Three choices keep that zero exact:
  *
- * ## Why a new metric at all
+ * 1. The decode is enlarged by repeating pixels. A smooth resampler overshoots
+ *    an edge by about 7%, which would be charged to the format.
+ * 2. The window grows with the enlargement and always covers what one decoded
+ *    pixel averaged. So scores compare only between decodes of the same size.
+ * 3. A broad tint is subtracted first. It is wrong colour, not ringing.
  *
- * ΔE00, SSIMULACRA2, DSSIM and Butteraugli are aggregate fidelity scores. They
- * answer "how wrong is this?" and cannot separate *smooth but wrong* from
- * *sharp with artifacts*: a placeholder that is uniformly a little off and one
- * that rings visibly around every edge can score the same. That distinction is
- * the one a consumer actually feels, because a downstream blur-up hides the
- * second kind of error and not the first, and it is the question
- * `spec/README.md` §14 leaves open about the decode-side synthesis window at
- * the high tiers.
- *
- * ## What it measures
- *
- * Overshoot: how far the decode escapes the *local* range of the reference.
- *
- * The theorem the metric rests on: a decode that is merely a low-pass of the
- * reference is a convex combination of nearby reference samples, so it lies
- * inside the local [min, max] of any window containing the samples it averaged.
- * It therefore scores exactly **zero**. Only a reconstruction that overshoots —
- * Gibbs ringing from a truncated frequency basis, the halo the format is
- * suspected of at high tiers — leaves the envelope. That "blur ⇒ 0" property is
- * what makes this an artifact measure rather than another fidelity score.
- *
- * Three design consequences follow from wanting that zero to be exact:
- *
- * 1. **Nearest-neighbour sampling, not the scoring upscale.** `upscale.ts`
- *    brings decodes to reference resolution with sharp, which overshoots a step
- *    edge by ~7% (measured; see the note in `upscale.ts`). Scoring after it
- *    would charge every format for the resampler's own halo. Nearest is the
- *    unique resampler that neither adds nor removes overshoot — every output
- *    pixel's value *is* some decoded sample's value — so a non-zero score is
- *    attributable to the format. It also makes the number independent of
- *    `--upscale-policy`.
- * 2. **The window scales with the decode.** A decoded sample covers
- *    `refW/decW × refH/decH` reference pixels, so a window smaller than that
- *    footprint fires on ordinary resolution loss. `r >= S` is what makes the
- *    low-pass case score zero; the extra factor covers the support of a real
- *    reconstruction kernel. This is derived, not tuned — and it is why the
- *    radius is per-format-per-image and gets reported alongside the score.
- *
- *    **The cost of that derivation: this score is comparable only between
- *    decodes at the same raster.** It is not a caveat about precision, it is
- *    the difference between 0 and 10. Measured on one picture presented at two
- *    decode sizes, chosen at exactly 16x so that `nearestPlane` yields
- *    pixel-identical decode planes and *only* the radius differs: 0.000 at
- *    radius 32, **10.482** at radius 2. A radius-2 envelope is a 5x5 local
- *    min/max of a photograph, and almost anything escapes it. Two rows of a
- *    report whose decode sizes differ are two different instruments, and a
- *    ratio between them measures the instruments. `spec/EXPERIMENTS.md` §12.4
- *    records a conclusion that was drawn and withdrawn on exactly this.
- * 3. **Bias correction.** Without it a solid-colour fixture, whose envelope is
- *    a single point, scores any tint error as ringing. Subtracting the locally
- *    smooth component of the error first absorbs level and tint errors — which
- *    are broad — while ringing, which oscillates either side of an edge, mostly
- *    cancels in a wide mean and survives.
- *
- * Working in gamma-encoded sRGB, per channel, is deliberate: convexity is
- * preserved by linear resampling *in the space the resampling happened in*, so
- * measuring there keeps "blur ⇒ exactly 0" exact. OKLab would be more
- * perceptual but only approximately zero on a blur, and `gamut.ts` states the
- * OKLab matrices are not reimplemented in this tool.
- *
- * Per-channel RGB is not blind to chroma ringing: a chroma ring is precisely an
- * excursion where channels move in opposite directions, and each leaves its own
- * envelope. The luma/chroma split below decomposes it rather than changing
- * space.
+ * It works per channel in gamma-encoded sRGB, where the resampling happened.
  */
 
 import type { LocalMetrics } from "../types.ts";
@@ -102,16 +40,8 @@ export const RING_DEAD_ZONE = 1.0;
 export const RING_BIAS_RADIUS_FACTOR = 4;
 
 /**
- * The window is bounded by the image, and by nothing else.
- *
- * There was a fixed cap here (64). It was wrong: the radius derivation requires
- * `r >= S`, so capping it below `2S` breaks the property the whole metric rests
- * on and the score starts measuring ordinary resolution loss. Measured on
- * `graphic-logo-solid-blue.png` against a *box-averaged* decode — convex, so
- * provably free of overshoot — a 4x3 decode scored **7.67**, larger than a real
- * synthetic Gibbs ripple. The cap cost correctness and bought nothing: the
- * sliding min/max is a monotonic deque, O(n) in the row length regardless of
- * radius, so a large window is very nearly free.
+ * Never capped below what one decoded pixel covers, or ordinary loss of detail
+ * would score as ringing. A large window costs no more than a small one.
  */
 function windowRadius(scale: number, refW: number, refH: number): number {
   const wanted = Math.ceil(RING_WINDOW_SAMPLES * scale);
