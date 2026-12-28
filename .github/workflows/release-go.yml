@@ -1,6 +1,6 @@
 name: Release (Go)
 
-# Make `go get github.com/justin13888/chromahash/go@vX.Y.Z` work when a release tag
+# Make `go get github.com/visualcommons/chromahash/go@vX.Y.Z` work when a release tag
 # is pushed. The Go binding is a cgo wrapper over the chromahash-c static lib, but
 # a consumer's `go build` can't run cargo — so the prebuilt per-platform static
 # archives must already be in the tagged module tree.
@@ -135,4 +135,4 @@ jobs:
       - name: Warm the module proxy
         if: github.event_name == 'push' && steps.check.outputs.exists == 'false'
         run: |
-          GOPROXY=https://proxy.golang.org go list -m "github.com/justin13888/chromahash/go@${GITHUB_REF_NAME}" || true
+          GOPROXY=https://proxy.golang.org go list -m "github.com/visualcommons/chromahash/go@${GITHUB_REF_NAME}" || true

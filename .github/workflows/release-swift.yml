@@ -1,6 +1,6 @@
 name: Release (Swift)
 
-# Make `github.com/justin13888/chromahash` resolvable as a Swift package when a
+# Make `github.com/visualcommons/chromahash` resolvable as a Swift package when a
 # release tag is pushed. SwiftPM/SPI build from the tag's tree, which can't run
 # cargo — so the native code ships as a prebuilt, checksum-pinned xcframework
 # attached to the GitHub release, and the generated Swift bindings are committed
@@ -112,7 +112,11 @@ jobs:
           set -euo pipefail
           tag="$GITHUB_REF_NAME"
           sum="${{ steps.sum.outputs.checksum }}"
-          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "$tag" --notes "ChromaHash $tag"
+          # A version with a hyphen, such as v0.8.0-rc1, must not become "Latest".
+          kind=()
+          case "$tag" in *-*) kind=(--prerelease) ;; esac
+          gh release view "$tag" >/dev/null 2>&1 ||
+            gh release create "$tag" --title "$tag" --notes "ChromaHash $tag" ${kind[@]+"${kind[@]}"}
           gh release upload "$tag" swift/ChromaHashFFI.xcframework.zip --clobber
           # Pin the remote binaryTarget to this tag + checksum.
           tag="$tag" sum="$sum" perl -i -pe \

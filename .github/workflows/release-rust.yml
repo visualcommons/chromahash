@@ -52,7 +52,7 @@ jobs:
           ver="${GITHUB_REF_NAME#v}"
           # crates.io rejects a default/empty User-Agent with 403, which would make
           # this check wrongly report "not published" and attempt a duplicate publish.
-          ua="chromahash-release (https://github.com/justin13888/chromahash)"
+          ua="chromahash-release (https://github.com/visualcommons/chromahash)"
           if curl -sSf -A "$ua" "https://crates.io/api/v1/crates/chromahash/$ver" >/dev/null 2>&1; then
             echo "Version $ver already published — skipping."
             echo "published=true" >> "$GITHUB_OUTPUT"

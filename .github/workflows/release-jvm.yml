@@ -131,7 +131,7 @@ jobs:
         run: |
           ver="$(grep -oE '^version = "[^"]+"' bindings/uniffi/jvm/build.gradle.kts \
             | head -1 | sed -E 's/version = "(.*)"/\1/')"
-          url="https://repo1.maven.org/maven2/io/github/justin13888/chromahash-jvm/$ver/chromahash-jvm-$ver.pom"
+          url="https://repo1.maven.org/maven2/io/github/visualcommons/chromahash-jvm/$ver/chromahash-jvm-$ver.pom"
           if curl -sSfI "$url" >/dev/null 2>&1; then
             echo "Version $ver already on Maven Central — skipping."
             echo "published=true" >> "$GITHUB_OUTPUT"

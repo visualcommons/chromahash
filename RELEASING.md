@@ -65,6 +65,14 @@ mise run changelog
    git push && git push --tags
    ```
 
+## Release candidates
+
+A tag such as `vX.Y.Z-rc1` publishes a prerelease to every registry. Bump the
+manifests to `X.Y.Z-rc1` (step 4) and tag (step 5), but skip steps 2 and 3: the
+changes stay under `[Unreleased]` until `X.Y.Z` itself. npm publishes it under
+the `next` tag and GitHub marks it as a prerelease, so nobody gets it without
+asking. PyPI shows it as `X.Y.ZrcN`. Bump the manifests again for the release.
+
 ## Publishing
 
 Pushing the `vX.Y.Z` tag is all that's needed — CI fans out to one publish

@@ -68,7 +68,7 @@ jobs:
         id: check
         run: |
           ver="${GITHUB_REF_NAME#v}"
-          url="https://repo1.maven.org/maven2/io/github/justin13888/chromahash-android/$ver/chromahash-android-$ver.pom"
+          url="https://repo1.maven.org/maven2/io/github/visualcommons/chromahash-android/$ver/chromahash-android-$ver.pom"
           if curl -sSfI "$url" >/dev/null 2>&1; then
             echo "Version $ver already on Maven Central — skipping."
             echo "published=true" >> "$GITHUB_OUTPUT"

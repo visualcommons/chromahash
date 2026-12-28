@@ -105,14 +105,24 @@ jobs:
         if: steps.check.outputs.published == 'false'
         run: npm install -g npm@latest
 
+      # npm refuses a prerelease without a tag, and one must never become `latest`.
+      - name: Choose the dist-tag
+        id: dist
+        working-directory: typescript
+        run: |
+          case "$(node -p "require('./package.json').version")" in
+            *-*) echo "tag=next" >> "$GITHUB_OUTPUT" ;;
+            *) echo "tag=latest" >> "$GITHUB_OUTPUT" ;;
+          esac
+
       # --access public is required for the first publish of a scoped package;
       # --provenance emits a signed build-provenance attestation (needs id-token).
       - name: Publish (dry run)
         if: steps.check.outputs.published == 'false' && github.event_name == 'workflow_dispatch' && inputs.dry_run
         working-directory: typescript
-        run: npm publish --access public --provenance --dry-run
+        run: npm publish --access public --provenance --tag ${{ steps.dist.outputs.tag }} --dry-run
 
       - name: Publish
         if: steps.check.outputs.published == 'false' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
         working-directory: typescript
-        run: npm publish --access public --provenance
+        run: npm publish --access public --provenance --tag ${{ steps.dist.outputs.tag }}
