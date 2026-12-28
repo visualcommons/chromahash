@@ -33,7 +33,7 @@ export interface PictureScores {
 }
 
 /** The 512 px reference, over white like every format without alpha. */
-async function opaque(file: string): Promise<Raster> {
+export async function opaque(file: string): Promise<Raster> {
   const image = await loadImage(file);
   const [width, height] = [image.referenceWidth, image.referenceHeight];
   const flat = await sharp(image.referenceRgba, {

@@ -1,0 +1,76 @@
+amends "../Template.pkl"
+
+import "../Corpora.pkl"
+
+question = "Do ThumbHash and BlurHash show faults on everyday pictures that ChromaHash does not?"
+
+status = "frozen"
+
+arms {
+  new { name = "tier 0"; tier = 0 }
+  new { name = "tier 1"; tier = 1 }
+}
+
+rivals { "thumbhash"; "blurhash, 4 by 4 components" }
+
+/// Not a fresh test for ChromaHash: its encoder was tuned on the tuning halves,
+/// and the sealed halves were read once already by the everyday experiment. The
+/// rivals have never been scored on either.
+corpora {
+  new { split = Corpora.everydayPhotoSealed; role = "gate" }
+  new { split = Corpora.everydayGraphicSealed; role = "gate" }
+  new { split = Corpora.everydayPhotoTune; role = "report" }
+  new { split = Corpora.everydayGraphicTune; role = "report" }
+}
+
+metrics {
+  new {
+    name = "tint"
+    better = "lower"
+    measures = "Invented colour, as in the everyday experiment. A fault above 5."
+  }
+  new {
+    name = "ripple"
+    better = "lower"
+    measures = "False light and dark, as in the everyday experiment. A fault above 3."
+  }
+  new {
+    name = "overall"
+    better = "lower"
+    measures =
+      "Difference in average colour, as in the everyday experiment. A fault above 5."
+  }
+  new {
+    name = "shape"
+    better = "lower"
+    measures =
+      "Percent by which the proportions of the decoded placeholder differ from the picture's. BlurHash stores none, so it is decoded in the right shape and has no score."
+  }
+}
+
+criteria {
+  new {
+    rule =
+      "Each rival invents colour in at least 8 of the 160 gating pictures, and the arm in none."
+    because =
+      "One picture in twenty is often enough to meet in any gallery. Below that, saying that rivals tint pictures would mislead."
+  }
+  new {
+    rule =
+      "Each rival has a fault of any kind in at least 8 of the 160 gating pictures, and the arm in none."
+    because = "The same, for the wider claim that they show things that are not there."
+  }
+  new {
+    rule =
+      "ThumbHash's shape is off by more than 5% in at least 8 of the 160 gating pictures, and the arm's in none."
+    because =
+      "In a column 1000 px wide, 5% of a square picture is a jump of 50 px, about three lines of text."
+  }
+}
+
+/// Every picture counts, so there is nothing to average.
+statistics { method = "counts" }
+
+command = "mise run experiment rivals"
+
+results {}
