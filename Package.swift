@@ -24,8 +24,8 @@ let ffiTarget: Target =
     } else {
         .binaryTarget(
             name: "chromahash_uniffiFFI",
-            url: "https://github.com/visualcommons/chromahash/releases/download/v0.6.0/ChromaHashFFI.xcframework.zip",
-            checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+            url: "https://github.com/visualcommons/chromahash/releases/download/v0.8.0-rc1/ChromaHashFFI.xcframework.zip",
+            checksum: "d7ea76b7248011fd1e28a3c381970ee732e353803f63c514053e91cc5b70e22c"
         )
     }
 
