@@ -62,12 +62,12 @@ everydayGraphicTune: Split = new {
 everydayPhotoSealed: Split = new {
   name = "everyday/photo/sealed"
   content = "photo"
-  access = "sealed"
+  access = "spent"
   images = 112
 }
 everydayGraphicSealed: Split = new {
   name = "everyday/graphic/sealed"
   content = "graphic"
-  access = "sealed"
+  access = "spent"
   images = 48
 }

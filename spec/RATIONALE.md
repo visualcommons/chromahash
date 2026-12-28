@@ -19,8 +19,9 @@ Two kinds of evidence are cited:
 
 **Three tiers, 21 to 108 bytes.** Up to about 48 bytes a WebP file can't exist
 at all, because its container alone is that large. At 108 bytes ChromaHash is
-closer in colour than WebP on photographs. On graphics it was not, with the
-encoder measured then.
+closer in colour than WebP on photographs and level with it on graphics
+([everyday](../experiments/everyday/Experiment.pkl)). The tiers differ in how
+often the main shapes survive: they were lost in 18, 6 and 0 of its 160 pictures.
 
 *Removed:* tiers of 411 and 1623 bytes. An ordinary WebP or AVIF thumbnail of the
 same size matched or beat them in colour, usually with less false detail
@@ -168,9 +169,8 @@ much better pictures than these.
 
 ## Open questions
 
-- One person has compared the looks. More might choose differently.
+- One person has compared the looks, on large monitors in a well-lit room. Other
+  people, a phone or a dark room might lead to different choices.
 - At 108 bytes the main subject was recognisable in 11 of 39 pictures, seen
   beside the original. No version tried did better.
-- Tier 2 was behind WebP on graphics before the encoder checked its own result.
-  The [everyday](../experiments/everyday/Experiment.pkl) experiment measures it
-  again.
+- Tier 2 does not beat WebP on graphics, it only matches it.
