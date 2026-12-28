@@ -69,9 +69,8 @@ let preview = try ChromaHash.fromBytes(hash.hash).decode()`,
   },
   {
     id: "kotlin",
-    name: "Kotlin and Java",
-    install: `implementation("io.github.visualcommons:chromahash-jvm:${VERSION}")
-implementation("io.github.visualcommons:chromahash-android:${VERSION}") // on Android`,
+    name: "Kotlin (Android)",
+    install: `implementation("io.github.visualcommons:chromahash-android:${VERSION}")`,
     use: `import io.chromahash.ffi.ChromaHash
 import io.chromahash.ffi.Gamut
 
