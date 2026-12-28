@@ -1,0 +1,510 @@
+[
+  {
+    "round": 1,
+    "answers": {
+      "61c1563d": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "9f74ca95": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "10205afd": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "5a0db23f": {
+        "pick": "tier 2, softer"
+      },
+      "480e17ce": {
+        "pick": "tier 1, before"
+      },
+      "1708af7e": {
+        "pick": "tier 1, before"
+      },
+      "012cf89e": {
+        "pick": "none acceptable"
+      },
+      "3f2c6471": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "285798e2": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "6115b6f5": {
+        "pick": "tier 2, softer"
+      },
+      "447fbfd1": {
+        "pick": "tier 2, before"
+      },
+      "8dc3d23e": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "7f5c6105": {
+        "pick": "tier 2, softer"
+      },
+      "8f223452": {
+        "pick": "none acceptable"
+      },
+      "5227d4aa": {
+        "pick": "tier 2, before"
+      },
+      "2f4b9a19": {
+        "pick": "none acceptable"
+      },
+      "fd3992d8": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "dd1a915d": {
+        "pick": "none acceptable"
+      },
+      "5b04a86f": {
+        "pick": "tier 2, softer"
+      },
+      "a2d8e057": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "d391c419": {
+        "pick": "tier 2, softer"
+      },
+      "98caf6ac": {
+        "pick": "tier 2, softer"
+      },
+      "5fef629b": {
+        "pick": "none acceptable"
+      },
+      "6431710e": {
+        "pick": "tier 2, softer"
+      },
+      "71aeb272": {
+        "pick": "tier 2, before"
+      },
+      "45b9b847": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "911da636": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "9966a483": {
+        "pick": "tier 2, before"
+      },
+      "4030fe55": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "496f67ba": {
+        "pick": "none acceptable"
+      },
+      "2eb46e41": {
+        "pick": "none acceptable"
+      },
+      "4b0100a4": {
+        "pick": "tier 1, before"
+      },
+      "ea2fb037": {
+        "pick": "none acceptable"
+      },
+      "6000fa17": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "5c4cba31": {
+        "pick": "none acceptable"
+      },
+      "01b8ffe1": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "e9563726": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "777ea82e": {
+        "pick": "tier 2, before"
+      },
+      "f179fb0a": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "ff94b131": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "1d58f0f6": {
+        "pick": "tier 2, softer, plain order"
+      },
+      "55ea19fb": {
+        "pick": "none acceptable"
+      },
+      "bc87bce1": {
+        "pick": "tier 1, before"
+      },
+      "b351e37f": {
+        "pick": "tier 2, before"
+      },
+      "9926da42": {
+        "pick": "tier 2, softer, plain order"
+      }
+    }
+  },
+  {
+    "round": 2,
+    "answers": {
+      "84448367": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": []
+      },
+      "5f1cc60c": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": []
+      },
+      "52532dd9": {
+        "pick": "no difference",
+        "recognisable": []
+      },
+      "421e9815": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": [
+          "tier 2, softer, plain order"
+        ]
+      },
+      "af79da60": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": [
+          "tier 2, softer, plain order",
+          "tier 2, 140 waves",
+          "tier 2, 172 waves"
+        ]
+      },
+      "4960cd5a": {
+        "pick": "no difference",
+        "recognisable": []
+      },
+      "0056510c": {
+        "pick": "no difference",
+        "recognisable": []
+      },
+      "21c7d65d": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": []
+      },
+      "2ac0a7c8": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": []
+      },
+      "a0bbf121": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": []
+      },
+      "15c39ac1": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": [
+          "tier 2, softer, plain order",
+          "tier 2, 140 waves",
+          "tier 2, 172 waves"
+        ]
+      },
+      "8cdc8c2b": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": []
+      },
+      "caa47b74": {
+        "pick": "no difference",
+        "recognisable": []
+      },
+      "00f234d7": {
+        "pick": "tier 2, 140 waves",
+        "recognisable": []
+      },
+      "c8e3baed": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": []
+      },
+      "356e7aed": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": [
+          "tier 2, softer, plain order",
+          "tier 2, 140 waves",
+          "tier 2, 172 waves"
+        ]
+      },
+      "26546b51": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": [
+          "tier 2, softer, plain order",
+          "tier 2, 140 waves",
+          "tier 2, 172 waves"
+        ]
+      },
+      "0bb02abe": {
+        "pick": "tier 2, 140 waves",
+        "recognisable": []
+      },
+      "e40046a6": {
+        "pick": "no difference",
+        "recognisable": []
+      },
+      "bc631b85": {
+        "pick": "no difference",
+        "recognisable": [
+          "tier 2, softer, plain order",
+          "tier 2, 140 waves",
+          "tier 2, 172 waves"
+        ]
+      },
+      "3a8f6409": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": []
+      },
+      "028d7329": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": [
+          "tier 2, softer, plain order",
+          "tier 2, 140 waves",
+          "tier 2, 172 waves"
+        ]
+      },
+      "3a11c4f2": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": []
+      },
+      "c8380268": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": []
+      },
+      "e9c41754": {
+        "pick": "no difference",
+        "recognisable": []
+      },
+      "ce469dd8": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": [
+          "tier 2, softer, plain order",
+          "tier 2, 140 waves",
+          "tier 2, 172 waves"
+        ]
+      },
+      "9a34a62d": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": [
+          "tier 2, softer, plain order",
+          "tier 2, 140 waves",
+          "tier 2, 172 waves"
+        ]
+      },
+      "9613c092": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": []
+      },
+      "4fbdc9b1": {
+        "pick": "no difference",
+        "recognisable": []
+      },
+      "75b87fe0": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": []
+      },
+      "5ad0dac4": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": []
+      },
+      "56e9817c": {
+        "pick": "no difference",
+        "recognisable": []
+      },
+      "6ab9b60e": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": []
+      },
+      "85fd8012": {
+        "pick": "no difference",
+        "recognisable": [
+          "tier 2, softer, plain order",
+          "tier 2, 140 waves",
+          "tier 2, 172 waves"
+        ]
+      },
+      "0f7730ad": {
+        "pick": "no difference",
+        "recognisable": []
+      },
+      "db7d58b7": {
+        "pick": "no difference",
+        "recognisable": []
+      },
+      "6f29f6aa": {
+        "pick": "no difference",
+        "recognisable": [
+          "tier 2, softer, plain order",
+          "tier 2, 140 waves",
+          "tier 2, 172 waves"
+        ]
+      },
+      "cf97650e": {
+        "pick": "no difference",
+        "recognisable": []
+      },
+      "8649f4fc": {
+        "pick": "tier 2, softer, plain order",
+        "recognisable": []
+      }
+    }
+  },
+  {
+    "round": 3,
+    "answers": {
+      "348adf7d": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "40e3501e": {
+        "pick": "tier 1, plain order",
+        "tier": 1
+      },
+      "60aac2b2": {
+        "pick": "no difference",
+        "tier": 1
+      },
+      "5fc70adf": {
+        "pick": "no difference",
+        "tier": 1
+      },
+      "3d9a85c1": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "50b5c529": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "dd736d64": {
+        "pick": "tier 1, plain order",
+        "tier": 1
+      },
+      "046c8f3c": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "2935fe68": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "c114f3e5": {
+        "pick": "tier 1, plain order",
+        "tier": 1
+      },
+      "af1d9294": {
+        "pick": "tier 0, before",
+        "tier": 0
+      },
+      "8fd2a188": {
+        "pick": "no difference",
+        "tier": 1
+      },
+      "654c947d": {
+        "pick": "tier 1, plain order",
+        "tier": 1
+      },
+      "fe1b3246": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "71392b23": {
+        "pick": "tier 1, plain order, softer",
+        "tier": 1
+      },
+      "0e51c83a": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "e41ad106": {
+        "pick": "tier 0, before",
+        "tier": 0
+      },
+      "b5a22aa0": {
+        "pick": "no difference",
+        "tier": 1
+      },
+      "c5078bac": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "6c1c7b42": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "c97e7c27": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "8f264bb9": {
+        "pick": "no difference",
+        "tier": 1
+      },
+      "62e104c7": {
+        "pick": "no difference",
+        "tier": 1
+      },
+      "1dfbf8d6": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "d0270ddb": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "d159e160": {
+        "pick": "no difference",
+        "tier": 1
+      },
+      "c64eb2d6": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "671540a5": {
+        "pick": "tier 1, plain order",
+        "tier": 1
+      },
+      "74d852e7": {
+        "pick": "no difference",
+        "tier": 1
+      },
+      "3841efe0": {
+        "pick": "no difference",
+        "tier": 1
+      },
+      "029dcdfc": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "d0e33c63": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "b8c1bfe7": {
+        "pick": "no difference",
+        "tier": 1
+      },
+      "507ba76b": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "84cc9325": {
+        "pick": "no difference",
+        "tier": 1
+      },
+      "3e271d86": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "9815d398": {
+        "pick": "no difference",
+        "tier": 1
+      },
+      "ecd7fa73": {
+        "pick": "no difference",
+        "tier": 0
+      },
+      "96c46d1c": {
+        "pick": "no difference",
+        "tier": 1
+      },
+      "bcf85f82": {
+        "pick": "no difference",
+        "tier": 1
+      }
+    }
+  }
+]

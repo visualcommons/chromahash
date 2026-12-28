@@ -9,8 +9,9 @@ from typing import NamedTuple
 
 # --- Byte 0 (spec 2.5) ---
 
-# Wire-format generation. A decoder rejects any other value.
-FORMAT_VERSION = 0
+# Wire-format generation. A decoder accepts this one at every tier, and 0 at
+# tier 0, which version 1 did not change.
+FORMAT_VERSION = 1
 VERSION_BITS = 3
 TIER_BITS = 3
 ALPHA_FLAG_BIT = 6
@@ -76,15 +77,16 @@ MU_C = 8  # chroma
 CORRECTIONS = 8  # attempts after the first
 REACH = 8  # how far "nearby" goes, in cells
 FALSE_DETAIL_WEIGHT = 64  # against an error of the same size
-TAPER = 0.1  # taken from a channel's last coefficient at the start
+# How strongly each tier fades its finest detail at the start: a channel's last
+# coefficient is multiplied by exp(-TAPER)
+TAPER = (0.1, 0.1, 0.75)
 
 # --- Selection order (spec 6.2) ---
 
-# Weights in Q12: 1.2 against diagonals, and 0.15 against `cx`, which puts
-# top-to-bottom changes before left-to-right ones.
+# Each tier's weights in Q12, against diagonals and against `cx`. Tier 0 uses 1.2
+# and 0.15. The others favour no direction.
 SEL_Q = 12
-SEL_ANISO_Q12 = 4915
-SEL_HV_Q12 = 614
+SEL_WEIGHTS_Q12 = ((4915, 614), (0, 0), (0, 0))
 
 # --- AC layouts (spec 3.2) ---
 

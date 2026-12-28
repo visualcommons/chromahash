@@ -83,9 +83,13 @@ learned bases, which need trained tables in every decoder.
 
 **The lowest frequencies the picture can hold, in a fixed order.** The order
 depends only on the aspect ratio and tier, so nothing about it is stored. It
-puts diagonal detail later and vertical detail slightly earlier, a small gain
-found by measurement (archive §11.5). It uses only integers, so every language
-sorts the same way.
+uses only integers, so every language sorts the same way.
+
+**No favoured direction at tiers 1 and 2.** Putting diagonal detail later gained
+a little on scores (archive §11.5), but with many waves it drew busy pictures as
+plaid. A person comparing them blind preferred the plain order at both tiers and
+saw no difference at tier 0, which therefore keeps the old one
+([look](../experiments/look/Experiment.pkl)).
 
 **Average light, down to the size a hash decodes to.** The eye averages light
 when detail is too small to see, so the encoder does too, before converting to
@@ -101,11 +105,14 @@ left out, which stops very thin pictures and small caps from aliasing.
 
 **The encoder removes false detail, not the decoder.** A few frequencies can't
 draw a sharp edge without ripples around it, and rounding the codes adds tints.
-A smoothing taper hides both but blurs everything (archive §12). Instead the
+Fading the finest waves hides both but blurs everything (archive §12). So the
 encoder decodes its own attempt, finds colours that are nowhere near in the
 picture, and corrects for them. The pictures that need it pay a little
 sharpness, the others almost none, and decoders stay simple.
-*Tried:* a stronger taper alone, which blurred more for less; correcting all of
+Tier 2's finest waves are also halved: they drew more harshness than shape,
+and the softer version won the same blind comparison. It costs about 5% more
+measured colour error.
+*Tried:* fading alone, which blurred more for less; correcting all of
 the error in colour too, which brought ripples back. Also making the decode give
 off exactly as much light as the picture, which turned dark backgrounds grey.
 
@@ -123,8 +130,9 @@ A wider zero bin added nothing (archive §11.7).
 for the extra field (archive §11.9).
 
 **Fewer bits at the default tier.** With only 202 bits for detail, more
-coefficients at lower precision beat fewer at higher. At tier 2 the balance
-tips the other way.
+coefficients at lower precision beat fewer at higher. At tier 2, 140 or 172
+waves of 4 bits showed a little more shape than 104 of 5, but lost the blind
+comparison.
 
 **With transparency, colour detail pays for opacity.** The outline is most of
 what a cut-out shows, and transparent areas have no colour to store. This was
@@ -143,8 +151,11 @@ for something that is shown blurred.
 
 ## How quality is judged
 
-- **Blurred colour difference decides.** A placeholder conveys colour and
+- **Scores compare formats and catch failures.** A placeholder conveys colour and
   layout, so both pictures are averaged down before comparing with CIEDE2000.
+- **A person decides how it looks.** None of six scores named the preferred
+  placeholder more often than guessing would
+  ([look](../experiments/look/Experiment.pkl)).
 - **False detail counts against a format.** A blurry preview is expected. One
   with halos or ripples that are not in the picture is wrong.
 - **Rivals get the same number of bytes.**
@@ -157,7 +168,9 @@ much better pictures than these.
 
 ## Open questions
 
-- No human study has checked that these scores match what people see.
+- One person has compared the looks. More might choose differently.
+- At 108 bytes the main subject was recognisable in 11 of 39 pictures, seen
+  beside the original. No version tried did better.
 - Tier 2 was behind WebP on graphics before the encoder checked its own result.
   The [everyday](../experiments/everyday/Experiment.pkl) experiment measures it
   again.

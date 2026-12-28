@@ -23,6 +23,14 @@ value(x, y) = mean + sum over coefficients of F * basis * (cx > 0 ? 2 : 1) * (cy
 Which frequencies a hash carries follows from its aspect byte and tier alone, so
 the hash does not list them. Every channel takes a prefix of one order.
 
+Each tier has two weights, `A` against diagonal frequencies and `H` against those
+that change from left to right:
+
+| Tier | `A` | `H` |
+|---|---|---|
+| 0 | 4915 | 614 |
+| 1, 2 | 0 | 0 |
+
 Candidates are every `(cx, cy)` with `0 <= cx < W` and `0 <= cy < H`, except
 `(0, 0)`, where `(W, H)` is the natural render size (§8.2). They are sorted by
 ascending `(key, cx, cy)`, where:
@@ -33,15 +41,16 @@ key(cx, cy):
     t = (cy * W)^2
     p = s + t
     x = trunc((s - t) * 4096 / p)             toward zero
-    u = (4096 + 4915) * 4096 - ((4915 * x * x) >> 12)
-    v = 4096 * 4096 + 614 * x
+    u = (4096 + A) * 4096 - ((A * x * x) >> 12)
+    v = 4096 * 4096 + H * x
     return p * ((u * v) >> 32)
 ```
 
 Everything is an integer below 2^53, so an IEEE double holds it exactly.
 
-`p` is the squared spatial frequency, so low frequencies come first. The other
-two factors adjust it by direction:
+`p` is the squared spatial frequency, so low frequencies come first. At tiers 1
+and 2 nothing else counts: `key` is `p * 65536`. At tier 0 the other two factors
+adjust it by direction:
 
 - Diagonal frequencies are pushed back by up to a factor of 2.2 (4915 is 1.2 in
   Q12). The eye is less sensitive to them.
@@ -50,8 +59,8 @@ two factors adjust it by direction:
   0.15 in Q12). So a landscape image and the same image turned on its side do
   not select mirrored sets.
 
-On a square image the order starts `(0,1) (1,0) (0,2) (1,1)`. It is the same at
-every tier; a higher tier only takes more of it.
+On a square image the order starts `(0,1) (1,0) (0,2) (1,1)` at tier 0, and
+`(0,1) (1,0) (1,1) (0,2)` at tiers 1 and 2.
 
 `python3 spec/selection.py ASPECT TIER COUNT` prints any order.
 

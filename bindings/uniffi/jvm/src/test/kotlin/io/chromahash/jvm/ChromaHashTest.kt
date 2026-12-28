@@ -334,7 +334,7 @@ class ChromaHashTest {
         // that asserts nothing. What is checkable is the contract the format
         // guarantees about the codes, and the byte lengths they select.
         assertEquals(0, compactTier().toInt())
-        assertEquals(0, formatVersion().toInt())
+        assertEquals(1, formatVersion().toInt())
         assertTrue(compactTier() < defaultTier() && defaultTier() < maxTier())
 
         val rgba = solid4x4()

@@ -33,7 +33,8 @@ crates.io, PyPI, NuGet, Go and SwiftPM coordinates are unchanged.
 
 ### Removed
 
-- **spec**: Quality tiers 3 (411 bytes) and 4 (1623 bytes). An ordinary WebP or AVIF thumbnail of the same size matched or beat them. Tier codes 3 to 7 are now reserved, and `from_bytes` rejects them. Hashes made by 0.7.x at tiers 0 to 2 still decode
+- **spec**: Quality tiers 3 (411 bytes) and 4 (1623 bytes). An ordinary WebP or AVIF thumbnail of the same size matched or beat them. Tier codes 3 to 7 are now reserved, and `from_bytes` rejects them
+- **spec**: Hashes made by 0.7.x at tiers 1 and 2. Those tiers now store their frequencies in a different order, so the format version is 1 and `from_bytes` rejects the old hashes with an unsupported-version error. Encode those images again. Hashes at tier 0 still decode
 - **rust**: The `simd`, `simd-diff-tests` and `full` features and the hand-written vector code behind them. Encoding averages the picture down first, so there is little left to speed up. Output is the same on every machine, as before
 - **comparison**: The research harness, its results and the documents written from them. They are kept at the tag `archive/v0.8-research`
 <!-- git-cliff-unreleased-end -->

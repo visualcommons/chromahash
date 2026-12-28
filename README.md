@@ -35,7 +35,10 @@ of an image, to show while the real one loads.
 |---|---|---|---|
 | 0, compact | 21 | 32 px | Every byte counts |
 | 1, default | 32 | 32 px | Almost always |
-| 2, highest | 108 (103 with transparency) | 64 px | The preview should show more shape |
+| 2, highest | 108 (103 with transparency) | 64 px | You want a finer blur, closer in colour and layout |
+
+A preview shows colour and rough layout. Even at 108 bytes it usually won't show
+what the picture is of.
 
 - **Colour first.** It stores the mean colour and the strongest low frequencies
   in [OKLAB](https://bottosson.github.io/posts/oklab/), a perceptually uniform

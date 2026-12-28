@@ -17,15 +17,15 @@ fn solid(w: u32, h: u32, r: u8, g: u8, b: u8, a: u8) -> Vec<u8> {
 
 // Literal hashes, so that a change to the encoder cannot move these tests.
 #[rustfmt::skip]
-const CHECKERBOARD: [u8; 32] = [72, 128, 208, 116, 22, 0, 0, 132, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 109, 219, 182, 117, 219, 214, 117, 219, 54, 111, 155, 55, 15];
+const UNIFORM_ALPHA: [u8; 32] = [73, 128, 71, 174, 20, 0, 0, 132, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 109, 219, 182, 109, 219, 182, 109, 219, 182, 109, 219, 182, 13];
 #[rustfmt::skip]
-const ALPHA_RAMP: [u8; 32] = [72, 128, 71, 174, 20, 0, 192, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 109, 219, 134, 109, 219, 180, 109, 219, 182, 109, 219, 182, 13];
+const ALPHA_RAMP: [u8; 32] = [73, 128, 71, 174, 20, 0, 192, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 187, 109, 219, 134, 109, 219, 166, 109, 219, 182, 109, 219, 182, 13];
 #[rustfmt::skip]
-const WIDE_GRADIENT: [u8; 32] = [8, 191, 197, 230, 109, 88, 109, 184, 129, 194, 17, 90, 159, 26, 222, 221, 29, 158, 221, 221, 29, 182, 142, 219, 166, 109, 19, 135, 105, 219, 182, 109];
+const WIDE_GRADIENT: [u8; 32] = [9, 191, 197, 230, 141, 80, 173, 180, 69, 6, 217, 25, 222, 29, 99, 222, 221, 221, 221, 221, 29, 182, 142, 219, 182, 109, 18, 135, 105, 219, 182, 109];
 #[rustfmt::skip]
-const SQUARE_GRADIENT: [u8; 32] = [8, 128, 198, 230, 205, 96, 175, 204, 10, 95, 150, 29, 222, 37, 222, 221, 221, 225, 221, 221, 93, 33, 110, 219, 182, 109, 131, 38, 110, 219, 182, 109];
+const SQUARE_GRADIENT: [u8; 32] = [9, 128, 198, 230, 205, 96, 175, 140, 44, 103, 221, 217, 221, 29, 38, 222, 221, 221, 221, 221, 93, 65, 109, 219, 182, 109, 131, 52, 110, 219, 182, 109];
 #[rustfmt::skip]
-const STRIP: [u8; 32] = [8, 0, 59, 171, 235, 225, 244, 234, 225, 221, 221, 221, 221, 221, 221, 221, 221, 221, 221, 221, 157, 179, 109, 219, 182, 109, 243, 182, 109, 219, 182, 109];
+const STRIP: [u8; 32] = [9, 0, 59, 171, 203, 241, 242, 234, 225, 221, 221, 221, 221, 221, 221, 221, 221, 221, 221, 221, 157, 197, 109, 219, 182, 109, 243, 182, 109, 219, 182, 109];
 
 fn hash(bytes: &[u8]) -> ChromaHash {
     ChromaHash::from_bytes(bytes).unwrap()
@@ -89,11 +89,11 @@ fn decode_golden_alpha() {
     // Alpha hash: the alpha DC/scale + alpha AC must be read at the right bit
     // offsets, and `average_color` must report the sub-255 alpha — pins the
     // alpha-DC read in both the full render and the header-only path.
-    let cb = hash(&CHECKERBOARD);
-    let (w, h, rgba) = cb.decode();
+    let hash = hash(&UNIFORM_ALPHA);
+    let (w, h, rgba) = hash.decode();
     assert_eq!((w, h), (32, 32));
-    assert_uniform(&rgba, [255, 0, 0, 132]);
-    assert_eq!(cb.average_color(), [255, 0, 0, 132]);
+    assert_uniform(&rgba, [200, 59, 38, 132]);
+    assert_eq!(hash.average_color(), [200, 59, 38, 132]);
 }
 
 #[test]
@@ -101,15 +101,15 @@ fn decode_golden_gradient() {
     // A non-flat field exercises the AC read loops and the separable IDCT at
     // every pixel. gradient_200x50 → 32×8.
     let hash = hash(&WIDE_GRADIENT);
-    // Version 0, tier 1, opaque; aspect 4:1.
-    assert_eq!(hash.as_bytes()[..2], [8, 191]);
+    // Version 1, tier 1, opaque; aspect 4:1.
+    assert_eq!(hash.as_bytes()[..2], [9, 191]);
     let (w, h, rgba) = hash.decode();
     assert_eq!((w, h), (32, 8));
     let px = |i: usize| &rgba[i * 4..i * 4 + 4];
-    assert_eq!(px(0), [39, 36, 229, 255]);
-    assert_eq!(px(31), [245, 55, 226, 255]);
-    assert_eq!(px(128), [0, 132, 118, 255]);
-    assert_eq!(px(255), [246, 49, 0, 255]);
+    assert_eq!(px(0), [39, 28, 225, 255]);
+    assert_eq!(px(31), [238, 51, 221, 255]);
+    assert_eq!(px(128), [20, 134, 120, 255]);
+    assert_eq!(px(255), [249, 56, 3, 255]);
 }
 
 #[test]
@@ -120,11 +120,11 @@ fn decode_golden_gradient_16x16() {
     let (w, h, rgba) = hash.decode();
     assert_eq!((w, h), (32, 32));
     let px = |i: usize| &rgba[i * 4..i * 4 + 4];
-    assert_eq!(px(0), [43, 45, 249, 255]);
-    assert_eq!(px(16), [135, 21, 250, 255]);
-    assert_eq!(px(400), [130, 53, 166, 255]);
+    assert_eq!(px(0), [42, 42, 247, 255]);
+    assert_eq!(px(16), [133, 15, 248, 255]);
+    assert_eq!(px(400), [129, 52, 166, 255]);
     assert_eq!(px(600), [202, 16, 101, 255]);
-    assert_eq!(px(1000), [64, 188, 0, 255]);
+    assert_eq!(px(1000), [61, 186, 0, 255]);
 }
 
 #[test]
@@ -151,16 +151,16 @@ fn decode_capped_golden() {
     let (w, h, rgba) = strip.decode_capped(1, 100);
     assert_eq!((w, h), (1, 32));
     let px = |i: usize| &rgba[i * 4..i * 4 + 4];
-    assert_eq!(px(0), [236, 56, 28, 255]);
-    assert_eq!(px(8), [188, 0, 65, 255]);
-    assert_eq!(px(16), [126, 1, 129, 255]);
-    assert_eq!(px(24), [58, 0, 199, 255]);
-    assert_eq!(px(31), [0, 15, 249, 255]);
+    assert_eq!(px(0), [250, 0, 36, 255]);
+    assert_eq!(px(8), [183, 10, 68, 255]);
+    assert_eq!(px(16), [118, 30, 131, 255]);
+    assert_eq!(px(24), [63, 0, 197, 255]);
+    assert_eq!(px(31), [5, 23, 245, 255]);
 
     let grad = hash(&SQUARE_GRADIENT);
     let (w, h, rgba) = grad.decode_capped(8, 8);
     assert_eq!((w, h), (8, 8));
-    assert_eq!(&rgba[0..4], [43, 41, 243, 255]);
+    assert_eq!(&rgba[0..4], [43, 40, 242, 255]);
 }
 
 #[test]

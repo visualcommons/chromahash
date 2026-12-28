@@ -107,6 +107,7 @@ pub use constants::is_valid_tier;
 
 use constants::{
     ALPHA_FLAG_BIT, PREFIX_BITS, RESERVED_FLAG_BIT, TIER_BITS, VERSION_BITS, body_len_bytes,
+    is_readable,
 };
 
 /// ChromaHash: a compact LQIP (Low Quality Image Placeholder).
@@ -210,10 +211,11 @@ impl ChromaHash {
             return Err(ChromaHashError::TooShort);
         }
         let b0 = bytes[0];
-        if b0 & ((1 << VERSION_BITS) - 1) != FORMAT_VERSION {
+        let version = b0 & ((1 << VERSION_BITS) - 1);
+        let tier = (b0 >> VERSION_BITS) & ((1 << TIER_BITS) - 1);
+        if !is_readable(version, tier) {
             return Err(ChromaHashError::UnsupportedVersion);
         }
-        let tier = (b0 >> VERSION_BITS) & ((1 << TIER_BITS) - 1);
         if !is_valid_tier(tier) {
             return Err(ChromaHashError::InvalidTier);
         }

@@ -12,27 +12,27 @@ import sys
 
 from constants import (
     BASE_LONG_EDGE,
-    SEL_ANISO_Q12,
-    SEL_HV_Q12,
     SEL_Q,
+    SEL_WEIGHTS_Q12,
     render_level,
 )
 
 SEL_ONE = 1 << SEL_Q
 
 
-def selection_key(px: int, py: int) -> int:
+def selection_key(px: int, py: int, tier: int) -> int:
     """Exact integer sort key of the frequency with px = cx*H and py = cy*W.
 
-    It is priority * (1 + 1.2 * sin^2(2t)) * (1 + 0.15 * cos(2t)), where the
-    priority is px^2 + py^2 and t is the frequency's angle. Writing cos(2t) as
+    It is priority * (1 + A * sin^2(2t)) * (1 + H * cos(2t)), where the priority
+    is px^2 + py^2, t is the frequency's angle, and A and H are the tier's weights. Writing cos(2t) as
     d / p makes both factors polynomials in one ratio, so no float is needed.
     """
     s, t = px * px, py * py
     p, d = s + t, s - t
     x = abs(d) * SEL_ONE // p * (1 if d >= 0 else -1)  # truncated toward zero
-    u = (SEL_ONE + SEL_ANISO_Q12) * SEL_ONE - ((SEL_ANISO_Q12 * x * x) >> SEL_Q)
-    v = SEL_ONE * SEL_ONE + SEL_HV_Q12 * x
+    aniso, hv = SEL_WEIGHTS_Q12[tier]
+    u = (SEL_ONE + aniso) * SEL_ONE - ((aniso * x * x) >> SEL_Q)
+    v = SEL_ONE * SEL_ONE + hv * x
     return p * ((u * v) >> 32)
 
 
@@ -60,7 +60,7 @@ def select_coefficients(aspect_byte: int, tier: int, k: int) -> list[tuple[int, 
     """The first `k` frequencies (cx, cy) in transmission order."""
     w, h = decode_output_size(aspect_byte, tier)
     candidates = [
-        (selection_key(cx * h, cy * w), cx, cy)
+        (selection_key(cx * h, cy * w, tier), cx, cy)
         for cy in range(h)
         for cx in range(w)
         if (cx, cy) != (0, 0)

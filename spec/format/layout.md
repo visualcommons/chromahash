@@ -34,7 +34,7 @@ signed: `cbrt(x) = sign(x) * |x|^(1/3)`.
 
 | Bits | Field | Meaning |
 |---|---|---|
-| 0–2 | `version` | Format generation. This document describes `0`. |
+| 0–2 | `version` | Format generation. This document describes `1`. |
 | 3–5 | `tier` | `0`, `1` or `2`. Codes `3` to `7` are reserved. |
 | 6 | `hasAlpha` | The hash carries an opacity channel. |
 | 7 | reserved | MUST be 0. |
@@ -49,7 +49,8 @@ A change that alters how existing hashes decode increments `version`.
 A decoder MUST reject a byte string unless all of these hold:
 
 1. It has at least 2 bytes.
-2. `version` is one it implements.
+2. `version` is `1`, or `0` with `tier` 0. Version 1 changed the order of
+   frequencies at tiers 1 and 2 (§6.2), and nothing at tier 0.
 3. `tier` is not reserved.
 4. The reserved bit is 0.
 5. Its length is exactly the length §3.5 gives for `tier` and `hasAlpha`.

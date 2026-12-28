@@ -176,7 +176,7 @@ fn from_bytes_rejects_a_malformed_header() {
         bytes[0] = match mutate {
             0 => bytes[0] | 0b1000_0000,
             1 => (bytes[0] & !0b0011_1000) | ((MAX_TIER + 1) << 3),
-            _ => bytes[0] | 0b0000_0001,
+            _ => bytes[0] & !0b0000_0111, // version 0, which only tier 0 still reads
         };
         assert!(
             matches!(
@@ -297,9 +297,9 @@ fn integration_decode_vectors() {
 fn from_bytes_rejects_wrong_length() {
     // The expected length is a function of the descriptor byte, so each buffer
     // has to carry the descriptor for the tier whose length it is claiming.
-    // Descriptor 8 is the 32-byte default tier, and 0 the 21-byte compact one.
+    // Descriptor 9 is the 32-byte default tier, and 0 the 21-byte compact one.
     let mut default_tier = vec![0u8; 32];
-    default_tier[0] = 8;
+    default_tier[0] = 9;
     assert!(
         ChromaHash::from_bytes(default_tier.clone().into()).is_ok(),
         "from_bytes should accept a 32-byte default-tier buffer"

@@ -240,8 +240,17 @@ describe("pure-TS isVersionSupported", () => {
     }
   });
 
+  it("still decodes version 0 at the compact tier, the same way", () => {
+    const now = new Uint8Array(21).fill(0x55);
+    now[0] = (COMPACT_TIER << 3) | FORMAT_VERSION;
+    const old = now.slice();
+    old[0] = COMPACT_TIER << 3;
+    assert.ok(isVersionSupported(old));
+    assert.deepStrictEqual(decode(old), decode(now));
+  });
+
   it("rejects rather than mis-decoding an unsupported generation", () => {
-    for (const generation of [FORMAT_VERSION + 1, 7]) {
+    for (const generation of [0, FORMAT_VERSION + 1, 7]) {
       const other = new Uint8Array(32);
       other[0] = (DEFAULT_TIER << 3) | generation;
       assert.throws(() => decode(other), /wire-format generation/);

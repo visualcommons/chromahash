@@ -1,0 +1,111 @@
+amends "../Template.pkl"
+
+import "../Corpora.pkl"
+
+question = "Which version of each tier looks best to a person?"
+
+status = "decided"
+
+arms {
+  new { name = "tier 0, before"; tier = 0; control = true }
+  new { name = "tier 0, plain order"; tier = 0; settings { ["order"] = "plain" } }
+  new {
+    name = "tier 0, plain order, softer"
+    tier = 0
+    settings { ["order"] = "plain"; ["fade"] = "0.4" }
+  }
+  new { name = "tier 1, before"; tier = 1; control = true }
+  new { name = "tier 1, plain order"; tier = 1; settings { ["order"] = "plain" } }
+  new {
+    name = "tier 1, plain order, softer"
+    tier = 1
+    settings { ["order"] = "plain"; ["fade"] = "0.4" }
+  }
+  new { name = "tier 2, before"; tier = 2; control = true }
+  new { name = "tier 2, softer"; tier = 2; settings { ["fade"] = "0.75" } }
+  new {
+    name = "tier 2, softer, plain order"
+    tier = 2
+    settings { ["order"] = "plain"; ["fade"] = "0.75" }
+  }
+  new {
+    name = "tier 2, 140 waves"
+    tier = 2
+    settings { ["order"] = "plain"; ["fade"] = "0.75"; ["l"] = "140:4"; ["c"] = "31:4" }
+  }
+  new {
+    name = "tier 2, 172 waves"
+    tier = 2
+    settings { ["order"] = "plain"; ["fade"] = "0.75"; ["l"] = "172:4"; ["c"] = "20:3" }
+  }
+}
+
+rivals {}
+
+corpora {
+  new { split = Corpora.everydayPhotoTune; role = "gate" }
+  new { split = Corpora.everydayGraphicTune; role = "gate" }
+}
+
+metrics {
+  new {
+    name = "pick"
+    better = "higher"
+    measures =
+      "How often one person picked the arm as best, seeing the original beside the arms, which were unnamed and shuffled for every picture. In rounds 2 and 3 each arm could also be faded into the original."
+  }
+  new {
+    name = "recognisable"
+    better = "higher"
+    measures =
+      "Round 2 only: how often the main subject could be recognised, with the original in view. Reported."
+  }
+}
+
+criteria {
+  new {
+    rule =
+      "The arm is picked more often than the version before it and every other arm of its tier. A tie keeps the version before."
+    because =
+      "The look of a placeholder is a matter for the eye: no score tried predicted these picks."
+  }
+}
+
+statistics { method = "counts; an exact sign test against the version before" }
+
+command = "mise run experiment look"
+
+results {
+  new {
+    path = "answers.json"
+    file = read("answers.json")
+    sha256 = "2b660370ae90efbead68755fd2fe01860d7e63cebfb70f7566e1d2f34953b6e6"
+  }
+}
+
+verdicts {
+  ["tier 0, before"] {
+    passed = true
+    because = "Preferred 2 times against 0, with no difference in 18 of 20 pictures."
+  }
+  ["tier 0, plain order"] { passed = false; because = "Never preferred." }
+  ["tier 0, plain order, softer"] { passed = false; because = "Never preferred." }
+  ["tier 1, before"] { passed = false; because = "Never preferred over the plain order." }
+  ["tier 1, plain order"] {
+    passed = true
+    because =
+      "The plain order was preferred 6 times against 0, 5 of them without more softening. No difference in 14 of 20 pictures."
+  }
+  ["tier 1, plain order, softer"] { passed = false; because = "Preferred once." }
+  ["tier 2, before"] { passed = false; because = "Preferred 6 times against 18." }
+  ["tier 2, softer"] { passed = false; because = "Preferred 7 times against 18." }
+  ["tier 2, softer, plain order"] {
+    passed = true
+    because = "Preferred most in both rounds: 18 of 45, then 23 of 39."
+  }
+  ["tier 2, 140 waves"] { passed = false; because = "Preferred twice against 23." }
+  ["tier 2, 172 waves"] { passed = false; because = "Never preferred." }
+}
+
+conclusion =
+  "Tiers 1 and 2 drop the preference for horizontal and vertical detail, tier 2 is also softened, and tier 0 stays as it was. One person judged, on tuning pictures, with prototypes of the encoder. The subject was recognisable in 11 of 39 pictures at tier 2, whichever version was shown, so tier 2 is a finer blur and not a thumbnail."

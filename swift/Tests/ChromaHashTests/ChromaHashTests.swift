@@ -237,5 +237,5 @@ func gamutFromName(_ name: String) -> Gamut {
   #expect(ChromaHash.compactTier == 0)
   #expect(ChromaHash.compactTier < ChromaHash.defaultTier)
   #expect(ChromaHash.defaultTier < ChromaHash.maxTier)
-  #expect(ChromaHash.formatVersion == 0)
+  #expect(ChromaHash.formatVersion == 1)
 }

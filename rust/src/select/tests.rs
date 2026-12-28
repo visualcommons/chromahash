@@ -1,6 +1,8 @@
 use super::*;
 use crate::constants::{DEFAULT_TIER, MAX_TIER, ac_layout, render_level};
 
+const SEL_ANISO_Q12: i64 = SEL_WEIGHTS_Q12[0].0;
+const SEL_HV_Q12: i64 = SEL_WEIGHTS_Q12[0].1;
 const ANISO: f64 = SEL_ANISO_Q12 as f64 / SEL_ONE as f64;
 const HV: f64 = SEL_HV_Q12 as f64 / SEL_ONE as f64;
 
@@ -92,12 +94,16 @@ fn taking_more_than_was_asked_for_panics() {
 }
 
 /// On a square, (1,1) has a lower frequency than (0,2). Diagonal detail is
-/// harder to see, so (0,2) goes first.
+/// harder to see, so tier 0 puts (0,2) first. The other tiers have room for
+/// both, and go by frequency alone.
 #[test]
-fn diagonals_wait_for_the_axes() {
+fn diagonals_wait_for_the_axes_at_tier_0_only() {
     let order = SelectionOrder::new(128, 0, 4);
     assert_eq!(order.take(4), [(0, 1), (1, 0), (0, 2), (1, 1)]);
-    assert_eq!(unweighted(128, 0, 4), [(0, 1), (1, 0), (1, 1), (0, 2)]);
+    for tier in 1..=MAX_TIER {
+        let order = SelectionOrder::new(128, tier, 4);
+        assert_eq!(order.take(4), [(0, 1), (1, 0), (1, 1), (0, 2)]);
+    }
 }
 
 #[test]
