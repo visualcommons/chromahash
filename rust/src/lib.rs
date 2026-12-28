@@ -8,7 +8,7 @@
 //! [OKLab](https://bottosson.github.io/posts/oklab/) color space, supports
 //! wide-gamut sources (Display P3, Adobe RGB, BT.2020, ProPhoto RGB) and an
 //! alpha channel, and is bit-exact across platforms and languages: the same
-//! input always produces the same 32 bytes. The core crate has **zero runtime
+//! input always produces the same 32 bytes. By default the crate has **no
 //! dependencies**.
 //!
 //! # Quick start
@@ -63,8 +63,12 @@
 //! hash it accepts always decodes. The format is not yet guaranteed stable
 //! across releases before 1.0.
 //!
-//! # Feature flag
+//! # Feature flags
 //!
+//! - **`gamut`** — render into any RGB gamut, BT.2020 and ProPhoto RGB
+//!   included, at 8 or 16 bits per channel. *Unstable:* it may change in any
+//!   release. Only in Rust, needs Rust 1.92, and adds the `gamut-core` and
+//!   `gamut-color` crates.
 //! - **`spec-vectors`** *(default)* — compile the shared `spec/test-vectors`
 //!   integration test. Test-only; no effect on the library.
 
@@ -76,6 +80,8 @@ mod constants;
 mod dct;
 mod decode;
 mod encode;
+#[cfg(feature = "gamut")]
+pub mod gamut;
 mod header;
 mod math_utils;
 mod mulaw;

@@ -125,7 +125,11 @@ run = "cargo fmt --manifest-path rust/Cargo.toml --check"
 # a lint error in a #[cfg(test)] block both survived in-tree.
 [tasks."lint:rust"]
 description = "Clippy the core Rust crate"
-run = "cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings"
+run = [
+  "./tools/ci/check-no-deps.sh",
+  "cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings",
+  "cargo clippy --manifest-path rust/Cargo.toml --all-targets --features gamut -- -D warnings",
+]
 
 [tasks."lint:fix:rust"]
 description = "Auto-fix clippy findings in the core Rust crate"
@@ -136,7 +140,10 @@ run = [
 
 [tasks."test:rust"]
 description = "Test the core Rust crate"
-run = "cargo test --manifest-path rust/Cargo.toml"
+run = [
+  "cargo test --manifest-path rust/Cargo.toml",
+  "cargo test --manifest-path rust/Cargo.toml --features gamut",
+]
 
 [tasks."build:rust"]
 description = "Build the core Rust crate"

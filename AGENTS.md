@@ -18,7 +18,10 @@ architecture and the full set of build commands, and `spec/` for the format.
   behaviour the others already have, adding no format, no contract and no
   capability. If it would make one binding able to express something another
   cannot, it is an API change and the rule applies.
-- **The core stays zero-dependency.** `rust/` has no runtime dependencies. The
+- **The core stays zero-dependency by default.** `rust/` has no runtime
+  dependencies unless its `gamut` feature is on. That feature is Rust-only,
+  unstable and outside the byte-identical guarantee, and it is the one exception
+  to keeping the languages in sync; no binding turns it on. The
   FFI deps (`uniffi`, `cbindgen`, `wasm-bindgen`) live only in their respective
   `bindings/` crate.
 - **No Cargo workspace.** The core and each binding crate are standalone — always

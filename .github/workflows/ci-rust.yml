@@ -3,9 +3,9 @@ name: CI (Rust)
 on:
   push:
     branches: [master]
-    paths: ["rust/**", "spec/test-vectors/**", ".github/workflows/ci-rust.yml"]
+    paths: ["rust/**", "spec/test-vectors/**", "tools/ci/check-no-deps.sh", ".github/workflows/ci-rust.yml"]
   pull_request:
-    paths: ["rust/**", "spec/test-vectors/**", ".github/workflows/ci-rust.yml"]
+    paths: ["rust/**", "spec/test-vectors/**", "tools/ci/check-no-deps.sh", ".github/workflows/ci-rust.yml"]
 
 jobs:
   ci:
@@ -36,8 +36,13 @@ jobs:
       - name: Format check
         run: cargo fmt --check
 
+      - name: No dependencies by default
+        run: ../tools/ci/check-no-deps.sh
+
       - name: Lint
-        run: cargo clippy --all-targets -- -D warnings
+        run: |
+          cargo clippy --all-targets -- -D warnings
+          cargo clippy --all-targets --features gamut -- -D warnings
 
       - name: Test
         run: cargo test
@@ -45,6 +50,10 @@ jobs:
       # cargo-mutants builds the crate this way.
       - name: Test without default features
         run: cargo test --no-default-features
+
+      # Not on the MSRV job below: the feature needs a newer Rust.
+      - name: Test the gamut feature
+        run: cargo test --features gamut
 
   # The crate declares `rust-version = "1.85"`. Nothing verified it: an API
   # stabilized after that would compile fine on `stable` and break every consumer
